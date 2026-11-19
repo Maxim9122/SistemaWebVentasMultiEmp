@@ -19,6 +19,7 @@ use App\Http\Controllers\HistorialCajasController;
 use App\Http\Controllers\HistorialSesionesController;
 use App\Http\Controllers\ImportacionClienteController;
 use App\Http\Controllers\ImportacionProductoController;
+use App\Http\Controllers\ImportacionVentaController;
 use App\Http\Controllers\MercadoPagoConfiguracionController;
 use App\Http\Controllers\MotivoEgresoController;
 use App\Http\Controllers\PedidoController;
@@ -38,6 +39,7 @@ use App\Http\Controllers\Superadmin\PerfilController as SuperadminPerfilControll
 use App\Http\Controllers\Superadmin\VencimientoController as SuperadminVencimientoController;
 use App\Http\Controllers\TicketPublicoController;
 use App\Http\Controllers\VentaController;
+use App\Http\Controllers\VentaImportController;
 use Illuminate\Support\Facades\Route;
 
 // No es un simple Route::redirect('/', '/login'): el middleware 'guest' de
@@ -389,6 +391,24 @@ Route::middleware('auth')->group(function () {
             Route::get('/buscar-producto', [VentaController::class, 'buscarProducto'])
                 ->name('buscarProducto')
                 ->middleware('throttle:60,1');
+
+            // Antes del wildcard /{pedido} de abajo — si quedara después, ese
+            // wildcard capturaría /ventas/importar como si "importar" fuera
+            // un id de pedido (mismo motivo ya aplicado en otros lados del
+            // proyecto, ej. productos/importar-foto).
+            Route::middleware('role:admin')->group(function () {
+                Route::get('/importar', [VentaImportController::class, 'subir'])->name('importar.subir');
+                Route::post('/importar', [VentaImportController::class, 'previsualizar'])->name('importar.previsualizar');
+                Route::post('/importar/confirmar', [VentaImportController::class, 'confirmar'])->name('importar.confirmar');
+                Route::post('/importar/resolver-clientes', [VentaImportController::class, 'resolverClientes'])->name('importar.resolverClientes');
+                Route::post('/importar/procesar-lote', [VentaImportController::class, 'procesarLote'])->name('importar.procesarLote');
+
+                Route::prefix('importaciones')->name('importaciones.')->group(function () {
+                    Route::get('/', [ImportacionVentaController::class, 'index'])->name('index');
+                    Route::post('/{importacion}/deshacer', [ImportacionVentaController::class, 'deshacer'])->name('deshacer');
+                });
+            });
+
             Route::get('/{pedido}', [VentaController::class, 'show'])->name('show');
             Route::get('/{pedido}/editar', [VentaController::class, 'edit'])->name('edit');
             Route::post('/{pedido}/editar', [VentaController::class, 'update'])->name('update');

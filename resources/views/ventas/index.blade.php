@@ -53,6 +53,11 @@
             <a href="{{ route('ventas.reporteProducto') }}" class="text-sm text-slate-600 hover:underline">
                 Ventas por producto
             </a>
+            @if (auth()->user()->role === 'admin')
+                <a href="{{ route('ventas.importar.subir') }}" class="text-sm text-slate-600 hover:underline">
+                    Importar ventas
+                </a>
+            @endif
             <form method="GET" action="{{ route('ventas.index') }}" class="flex items-center gap-2 text-sm">
                 <input type="hidden" name="numero" value="{{ $numero }}">
                 <input type="hidden" name="fecha_desde" value="{{ $fechaDesde }}">

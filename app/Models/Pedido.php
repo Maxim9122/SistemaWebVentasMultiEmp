@@ -38,6 +38,7 @@ class Pedido extends Model
         'vendedor_id',
         'cliente_nombre',
         'estado',
+        'importado',
         'fecha_programada',
         'notas',
         'total',
@@ -68,6 +69,7 @@ class Pedido extends Model
     protected function casts(): array
     {
         return [
+            'importado' => 'boolean',
             'fecha_programada' => 'date',
             'total' => 'decimal:2',
             'cobrado_at' => 'datetime',

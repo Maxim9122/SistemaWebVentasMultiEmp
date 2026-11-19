@@ -213,6 +213,7 @@ class VentaController extends Controller
     {
         $this->autorizar($request, $pedido);
         $this->asegurarCobrado($pedido);
+        $this->asegurarNoImportada($pedido);
         $this->asegurarPuedeEditar($request);
 
         return view('ventas.editar', [
@@ -287,6 +288,7 @@ class VentaController extends Controller
     ): View|RedirectResponse {
         $this->autorizar($request, $pedido);
         $this->asegurarCobrado($pedido);
+        $this->asegurarNoImportada($pedido);
         $this->asegurarPuedeEditar($request);
 
         $itemsPropuestos = $this->itemsPropuestosDesde($request);
@@ -346,6 +348,7 @@ class VentaController extends Controller
     ): View|RedirectResponse {
         $this->autorizar($request, $pedido);
         $this->asegurarCobrado($pedido);
+        $this->asegurarNoImportada($pedido);
         $this->asegurarPuedeEditar($request);
 
         $itemsPropuestos = $this->itemsPropuestosDesde($request);
@@ -643,6 +646,17 @@ class VentaController extends Controller
         if (! $pedido->esCobrado()) {
             abort(404);
         }
+    }
+
+    /**
+     * Una venta importada (ver VentaImportController) no tiene caja_id ni
+     * medios de pago reales detrás — queda "congelada", solo consulta.
+     * anularRemito() NO llama a esto: anular sigue permitido, es distinto de
+     * reabrir para modificar.
+     */
+    private function asegurarNoImportada(Pedido $pedido): void
+    {
+        abort_if($pedido->importado, 403, 'Una venta importada no se puede editar ni reabrir.');
     }
 
     private function puedeEditar(Request $request): bool
