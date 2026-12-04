@@ -18,6 +18,22 @@ class GuardarProductoRequest extends FormRequest
     }
 
     /**
+     * La columna `stock` no admite NULL (tiene default 0 en la migración,
+     * pero un create()/update() que la pase explícitamente en null lo pisa
+     * e insertar/actualizar explota con "Column 'stock' cannot be null").
+     * Puede llegar vacío si la empresa no controla stock y algo falla en el
+     * campo oculto, o si el usuario lo borra a mano — en cualquier caso, se
+     * normaliza a 0 ANTES de validar, para que $request->validated() nunca
+     * devuelva null acá.
+     */
+    protected function prepareForValidation(): void
+    {
+        if (blank($this->input('stock'))) {
+            $this->merge(['stock' => 0]);
+        }
+    }
+
+    /**
      * Get the validation rules that apply to the request.
      *
      * @return array<string, ValidationRule|array<mixed>|string>

@@ -161,7 +161,7 @@ class ProductoImportController extends Controller
         return view('productos.importar.foto-subir', ['proveedores' => $proveedores]);
     }
 
-    public function extraerFoto(SubirFotoProductosRequest $request): View
+    public function extraerFoto(SubirFotoProductosRequest $request): View|RedirectResponse
     {
         abort_if(! $this->claudeVision->configurada(), 404);
 
