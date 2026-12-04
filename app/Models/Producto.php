@@ -12,6 +12,20 @@ class Producto extends Model
 {
     use HasFactory;
 
+    /**
+     * Opciones del selector de unidad (ver productos/create.blade.php,
+     * productos/edit.blade.php y el modal de edición en productos/index.blade.php)
+     * — antes era un campo de texto libre, y el mismo producto terminaba
+     * cargado como "kg", "Kg" o "Kilo" según quién lo haya escrito. No se
+     * valida como obligatorio en el backend (`GuardarProductoRequest`
+     * sigue aceptando cualquier string): el selector tiene una opción
+     * "Otra" con texto libre para no bloquear un caso real no previsto
+     * acá, y para no perder el dato de productos ya cargados con un valor
+     * que no está en esta lista (quedan tal cual, elegibles para
+     * normalizar a mano si se quiere).
+     */
+    public const UNIDADES = ['Unidad', 'Kg', 'Gramos', 'Litro', 'Caja', 'Bulto', 'Docena', 'Metro', 'Par'];
+
     protected $fillable = [
         'empresa_id',
         'nombre',

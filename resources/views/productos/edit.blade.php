@@ -57,9 +57,7 @@
                     <input type="hidden" name="stock" value="0">
                 @endif
                 <div class="@if (! auth()->user()->empresa->controla_stock) col-span-2 @endif">
-                    <label for="unidad" class="block text-sm font-medium mb-1">Unidad</label>
-                    <input id="unidad" name="unidad" type="text" value="{{ old('unidad', $producto->unidad) }}" placeholder="kg, unidad, caja..."
-                        class="w-full rounded border border-slate-300 focus:border-slate-500 focus:ring-slate-500">
+                    @include('partials.selector-unidad-producto', ['valorUnidadInicial' => old('unidad', $producto->unidad ?? 'Unidad')])
                 </div>
             </div>
 
@@ -89,4 +87,37 @@
             </div>
         </form>
     </div>
+
+    <script>
+        (function () {
+            const UNIDADES_ESTANDAR = {{ Js::from(\App\Models\Producto::UNIDADES) }};
+            const selectUnidad = document.getElementById('unidad_select');
+            const inputUnidad = document.getElementById('unidad');
+
+            function sincronizarUnidadDesdeInput() {
+                const valorActual = inputUnidad.value;
+
+                if (valorActual && UNIDADES_ESTANDAR.includes(valorActual)) {
+                    selectUnidad.value = valorActual;
+                    inputUnidad.classList.add('hidden');
+                } else {
+                    selectUnidad.value = '__otra__';
+                    inputUnidad.classList.remove('hidden');
+                }
+            }
+
+            selectUnidad.addEventListener('change', function () {
+                if (selectUnidad.value === '__otra__') {
+                    inputUnidad.classList.remove('hidden');
+                    inputUnidad.value = '';
+                    inputUnidad.focus();
+                } else {
+                    inputUnidad.classList.add('hidden');
+                    inputUnidad.value = selectUnidad.value;
+                }
+            });
+
+            sincronizarUnidadDesdeInput();
+        })();
+    </script>
 @endsection

@@ -204,9 +204,7 @@
                         <input type="hidden" name="stock" value="0">
                     @endif
                     <div class="@if (! auth()->user()->empresa->controla_stock) col-span-2 @endif">
-                        <label for="editar_producto_unidad" class="block text-sm font-medium mb-1">Unidad</label>
-                        <input id="editar_producto_unidad" name="unidad" type="text" placeholder="kg, unidad, caja..."
-                            class="w-full rounded border border-slate-300 focus:border-slate-500 focus:ring-slate-500">
+                        @include('partials.selector-unidad-producto', ['prefijoUnidad' => 'editar_producto_'])
                     </div>
                 </div>
 
@@ -740,6 +738,9 @@
             const modal = document.getElementById('modal_editar_producto');
             const form = document.getElementById('form_editar_producto');
             const campoStock = document.getElementById('editar_producto_stock');
+            const UNIDADES_ESTANDAR = {{ Js::from(\App\Models\Producto::UNIDADES) }};
+            const selectUnidad = document.getElementById('editar_producto_unidad_select');
+            const inputUnidad = document.getElementById('editar_producto_unidad');
 
             function valor(boton, clave) {
                 return boton.dataset[clave] || '';
@@ -749,6 +750,35 @@
                 modal.classList.add('hidden');
                 modal.classList.remove('flex');
             }
+
+            // Mismo criterio que productos/create.blade.php: si el valor
+            // cargado coincide con una opción estándar, el select la
+            // muestra elegida y el input de texto libre queda oculto; si no
+            // (incluye un producto sin unidad todavía), cae en "Otra" con
+            // el texto tal cual, sin perder el dato ni inventar una
+            // coincidencia que no se pidió.
+            function aplicarUnidadAlAbrirModal(valorCrudo) {
+                inputUnidad.value = valorCrudo;
+
+                if (valorCrudo && UNIDADES_ESTANDAR.includes(valorCrudo)) {
+                    selectUnidad.value = valorCrudo;
+                    inputUnidad.classList.add('hidden');
+                } else {
+                    selectUnidad.value = '__otra__';
+                    inputUnidad.classList.remove('hidden');
+                }
+            }
+
+            selectUnidad.addEventListener('change', function () {
+                if (selectUnidad.value === '__otra__') {
+                    inputUnidad.classList.remove('hidden');
+                    inputUnidad.value = '';
+                    inputUnidad.focus();
+                } else {
+                    inputUnidad.classList.add('hidden');
+                    inputUnidad.value = selectUnidad.value;
+                }
+            });
 
             document.querySelectorAll('.btn-editar-producto').forEach(function (boton) {
                 boton.addEventListener('click', function () {
@@ -761,7 +791,7 @@
                     document.getElementById('editar_producto_precio').value = valor(boton, 'precio');
                     document.getElementById('editar_producto_costo').value = valor(boton, 'costo');
                     if (campoStock) campoStock.value = valor(boton, 'stock');
-                    document.getElementById('editar_producto_unidad').value = valor(boton, 'unidad');
+                    aplicarUnidadAlAbrirModal(valor(boton, 'unidad'));
                     document.getElementById('editar_producto_proveedor_id').value = boton.dataset.proveedorId || '';
 
                     [1, 2, 3].forEach(function (n) {

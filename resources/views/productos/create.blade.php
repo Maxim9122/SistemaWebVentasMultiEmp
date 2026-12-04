@@ -110,9 +110,7 @@
                     <input type="hidden" name="stock" value="0">
                 @endif
                 <div class="@if (! auth()->user()->empresa->controla_stock) col-span-2 @endif">
-                    <label for="unidad" class="block text-sm font-medium mb-1">Unidad</label>
-                    <input id="unidad" name="unidad" type="text" value="{{ old('unidad') }}" placeholder="kg, unidad, caja..."
-                        class="w-full rounded border border-slate-300 focus:border-slate-500 focus:ring-slate-500">
+                    @include('partials.selector-unidad-producto', ['valorUnidadInicial' => old('unidad', 'Unidad')])
                 </div>
             </div>
 
@@ -169,7 +167,42 @@
             const inputCosto = document.getElementById('costo');
             const inputStock = document.getElementById('stock');
             const inputUnidad = document.getElementById('unidad');
+            const selectUnidad = document.getElementById('unidad_select');
             const selectProveedor = document.getElementById('proveedor_id');
+            const UNIDADES_ESTANDAR = {{ Js::from(\App\Models\Producto::UNIDADES) }};
+
+            // Mismo patrón que el resto del selector de unidad (ver
+            // partials/selector-unidad-producto.blade.php): si el valor que
+            // llegó al input real coincide con una opción estándar, el
+            // select la muestra elegida y el input queda oculto; si no
+            // coincide (incluye null/vacío la primera vez que no se tocó
+            // nada), cae en "Otra" con el input visible para no perder el
+            // dato ni inventar una opción que no se pidió.
+            function sincronizarUnidadDesdeInput() {
+                const valorActual = inputUnidad.value;
+
+                if (valorActual && UNIDADES_ESTANDAR.includes(valorActual)) {
+                    selectUnidad.value = valorActual;
+                    inputUnidad.classList.add('hidden');
+                } else {
+                    selectUnidad.value = '__otra__';
+                    inputUnidad.classList.remove('hidden');
+                }
+            }
+
+            function sincronizarUnidadDesdeSelect() {
+                if (selectUnidad.value === '__otra__') {
+                    inputUnidad.classList.remove('hidden');
+                    inputUnidad.value = '';
+                    inputUnidad.focus();
+                } else {
+                    inputUnidad.classList.add('hidden');
+                    inputUnidad.value = selectUnidad.value;
+                }
+            }
+
+            sincronizarUnidadDesdeInput();
+            selectUnidad.addEventListener('change', sincronizarUnidadDesdeSelect);
 
             const token = document.querySelector('input[name="_token"]').value;
             const urlBuscar = {{ Js::from(route('productos.buscarCodigoBarra')) }};
@@ -250,6 +283,7 @@
                         rellenarSiempre(inputStock, p.stock);
                     }
                     rellenarSiempre(inputUnidad, p.unidad);
+                    sincronizarUnidadDesdeInput();
                     if (selectProveedor) {
                         selectProveedor.value = p.proveedor_id ?? '';
                     }
