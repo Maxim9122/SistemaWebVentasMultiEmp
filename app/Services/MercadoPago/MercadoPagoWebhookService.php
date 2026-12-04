@@ -188,7 +188,7 @@ class MercadoPagoWebhookService
                 ],
                 (string) ($montos['tipo_comprobante'] ?? 'remito'),
                 isset($montos['cliente_id']) ? (int) $montos['cliente_id'] : null,
-                (filled($montos['cliente_nombre'] ?? null) && filled($montos['cliente_cuit'] ?? null)) ? [
+                filled($montos['cliente_nombre'] ?? null) ? [
                     'nombre' => $montos['cliente_nombre'],
                     'cuit' => $montos['cliente_cuit'],
                     'telefono' => $montos['cliente_telefono'] ?? null,

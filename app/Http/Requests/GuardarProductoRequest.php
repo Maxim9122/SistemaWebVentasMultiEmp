@@ -36,6 +36,7 @@ class GuardarProductoRequest extends FormRequest
 
         return [
             'nombre' => ['required', 'string', 'max:255'],
+            'detalle' => ['nullable', 'string', 'max:2000'],
             'codigo' => [
                 'nullable', 'string', 'max:255',
                 Rule::unique('productos', 'codigo')

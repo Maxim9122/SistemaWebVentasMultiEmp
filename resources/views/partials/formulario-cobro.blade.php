@@ -137,12 +137,16 @@ este está abierto. --}}
         @endunless
     </div>
 
-    @if ($empresa->facturacionHabilitada() || $fiadoHabilitado)
-        <div id="{{ $idUnico }}_bloque_cliente" class="hidden space-y-3 border border-slate-200 rounded p-3 bg-slate-50 mb-4">
+    {{-- Antes solo se renderizaba este bloque si la empresa facturaba o tenía
+    fiado habilitado — un Remito sin fiado se quedaba sin ninguna forma de
+    elegir o cargar cliente, siempre "Consumidor Final". Ahora se renderiza
+    siempre; actualizarVisibilidadCliente() solo ajusta el texto, nunca lo
+    oculta. --}}
+    <div id="{{ $idUnico }}_bloque_cliente" class="space-y-3 border border-slate-200 rounded p-3 bg-slate-50 mb-4">
             <div class="relative">
                 <label for="{{ $idUnico }}_buscador_cliente" class="block text-sm font-medium mb-1">Cliente</label>
                 <p id="{{ $idUnico }}_nota_cliente" class="text-xs text-slate-400 mb-1">
-                    Obligatorio para Factura A. Para B/C, dejalo vacío para facturar a Consumidor Final.
+                    Opcional: elegí un cliente existente o cargá uno nuevo con solo el nombre.
                 </p>
                 <input type="text" id="{{ $idUnico }}_buscador_cliente" autocomplete="off" placeholder="Buscar por nombre o CUIT..."
                     class="w-full rounded border border-slate-300 text-sm focus:border-slate-500 focus:ring-slate-500">
@@ -205,8 +209,7 @@ este está abierto. --}}
                     <p class="text-xs text-slate-400 mt-1">Este cliente todavía no la tiene cargada — queda guardada para la próxima vez.</p>
                 </div>
             @endif
-        </div>
-    @endif
+    </div>
 @endunless
 
 <script>
@@ -493,8 +496,6 @@ este está abierto. --}}
             const esFactura = selectComprobante && selectComprobante.value === 'factura';
             const montoFiadoActual = parseFloat(hiddenFiado.value) || 0;
 
-            bloqueCliente.classList.toggle('hidden', !esFactura && montoFiadoActual <= 0);
-
             if (bloqueTipoFactura) {
                 bloqueTipoFactura.classList.toggle('hidden', !esFactura);
             }
@@ -503,9 +504,11 @@ este está abierto. --}}
                 if (esFactura && montoFiadoActual > 0) {
                     notaCliente.textContent = 'Obligatorio (vas a facturar y fiar a la vez). Para Factura A siempre hace falta CUIT.';
                 } else if (montoFiadoActual > 0) {
-                    notaCliente.textContent = 'Obligatorio: elegí o cargá el cliente que va a quedar debiendo esta plata.';
+                    notaCliente.textContent = 'Obligatorio: elegí o cargá el cliente que va a quedar debiendo esta plata (con solo el nombre alcanza, salvo que sea Factura A).';
+                } else if (esFactura) {
+                    notaCliente.textContent = 'Obligatorio para Factura A (con CUIT). Para B/C, dejalo vacío para facturar a Consumidor Final.';
                 } else {
-                    notaCliente.textContent = 'Obligatorio para Factura A. Para B/C, dejalo vacío para facturar a Consumidor Final.';
+                    notaCliente.textContent = 'Opcional: elegí un cliente existente o cargá uno nuevo con solo el nombre.';
                 }
             }
 

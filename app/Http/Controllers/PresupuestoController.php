@@ -331,7 +331,7 @@ class PresupuestoController extends Controller
                 ],
                 $request->validated('tipo_comprobante'),
                 $request->filled('cliente_id') ? (int) $request->validated('cliente_id') : $pedido->cliente_id,
-                $request->filled('cliente_nombre') && $request->filled('cliente_cuit') ? [
+                $request->filled('cliente_nombre') ? [
                     'nombre' => $request->validated('cliente_nombre'),
                     'cuit' => $request->validated('cliente_cuit'),
                     'telefono' => $request->validated('cliente_telefono'),

@@ -61,6 +61,12 @@
                     class="w-full rounded border border-slate-300 focus:border-slate-500 focus:ring-slate-500">
             </div>
 
+            <div>
+                <label for="detalle" class="block text-sm font-medium mb-1">Detalle (opcional)</label>
+                <textarea id="detalle" name="detalle" rows="2" maxlength="2000"
+                    class="w-full rounded border border-slate-300 focus:border-slate-500 focus:ring-slate-500">{{ old('detalle') }}</textarea>
+            </div>
+
             <div class="grid grid-cols-2 gap-4">
                 <div>
                     <label for="codigo" class="block text-sm font-medium mb-1">Código / SKU</label>

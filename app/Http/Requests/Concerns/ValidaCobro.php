@@ -69,7 +69,12 @@ trait ValidaCobro
         }
 
         $tieneClienteExistente = filled($this->input('cliente_id'));
-        $tieneClienteNuevo = filled($this->input('cliente_nombre')) && filled($this->input('cliente_cuit'));
+        // Para fiar, o para un cliente nuevo en un Remito/Factura B/C, alcanza
+        // con el nombre — no hace falta CUIT (ver Factura A más abajo, que sí
+        // lo exige). Mismo criterio que ya usan Presupuestos y la carga
+        // rápida de productos.
+        $tieneClienteNuevoConNombre = filled($this->input('cliente_nombre'));
+        $tieneClienteNuevoConCuit = filled($this->input('cliente_nombre')) && filled($this->input('cliente_cuit'));
 
         $empresa = $this->user()->empresa;
 
@@ -80,7 +85,7 @@ trait ValidaCobro
                 $validator->errors()->add('monto_fiado', 'Esta empresa no tiene habilitada la venta a crédito (fiado).');
             }
 
-            if (! $tieneClienteExistente && ! $tieneClienteNuevo) {
+            if (! $tieneClienteExistente && ! $tieneClienteNuevoConNombre) {
                 $validator->errors()->add('cliente_nombre', 'Para fiar una venta, elegí o cargá un cliente.');
             }
         }
@@ -92,7 +97,7 @@ trait ValidaCobro
         // Factura A va siempre a nombre de un CUIT real (lo exige AFIP: la
         // condición de IVA del receptor tiene que estar identificada). Para B/C
         // el cliente es opcional — sin datos, la factura sale a Consumidor Final.
-        if ($this->input('tipo_factura') === 'A' && ! $tieneClienteExistente && ! $tieneClienteNuevo) {
+        if ($this->input('tipo_factura') === 'A' && ! $tieneClienteExistente && ! $tieneClienteNuevoConCuit) {
             $validator->errors()->add('cliente_nombre', 'La Factura A necesita un cliente con CUIT.');
         }
 

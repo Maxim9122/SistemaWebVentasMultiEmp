@@ -155,6 +155,12 @@
                         class="w-full rounded border border-slate-300 focus:border-slate-500 focus:ring-slate-500">
                 </div>
 
+                <div>
+                    <label for="editar_producto_detalle" class="block text-sm font-medium mb-1">Detalle (opcional)</label>
+                    <textarea id="editar_producto_detalle" name="detalle" rows="2" maxlength="2000"
+                        class="w-full rounded border border-slate-300 focus:border-slate-500 focus:ring-slate-500"></textarea>
+                </div>
+
                 <div class="grid grid-cols-2 gap-4">
                     <div>
                         <label for="editar_producto_codigo" class="block text-sm font-medium mb-1">Código / SKU</label>
@@ -602,6 +608,9 @@
                             @elseif (! empty($producto->tramosDePrecio()))
                                 <span class="ml-1 text-xs font-medium rounded px-1.5 py-0.5 bg-sky-100 text-sky-800">Precio por cantidad</span>
                             @endif
+                            @if ($producto->detalle)
+                                <p class="text-xs text-slate-400 truncate max-w-xs" title="{{ $producto->detalle }}">{{ $producto->detalle }}</p>
+                            @endif
                         </td>
                         <td class="px-4 py-2 text-slate-500 whitespace-nowrap">{{ $producto->codigo ?? '—' }}</td>
                         <td class="px-4 py-2 text-slate-500 whitespace-nowrap">{{ $producto->categoria ?? '—' }}</td>
@@ -634,6 +643,7 @@
                                     <button type="button" class="btn-editar-producto text-sm text-slate-600 hover:underline"
                                         data-url="{{ route('productos.update', $producto) }}"
                                         data-nombre="{{ $producto->nombre }}"
+                                        data-detalle="{{ $producto->detalle }}"
                                         data-codigo="{{ $producto->codigo }}"
                                         data-categoria="{{ $producto->categoria }}"
                                         data-marca="{{ $producto->marca }}"
@@ -744,6 +754,7 @@
                 boton.addEventListener('click', function () {
                     form.action = boton.dataset.url;
                     document.getElementById('editar_producto_nombre').value = valor(boton, 'nombre');
+                    document.getElementById('editar_producto_detalle').value = valor(boton, 'detalle');
                     document.getElementById('editar_producto_codigo').value = valor(boton, 'codigo');
                     document.getElementById('editar_producto_categoria').value = valor(boton, 'categoria');
                     document.getElementById('editar_producto_marca').value = valor(boton, 'marca');

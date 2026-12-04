@@ -28,7 +28,7 @@ class ProcesadorDeCobro
      * modifica nada.
      *
      * @param  array<string, float|null>  $montos  ['efectivo' => .., 'tarjeta' => .., 'transferencia' => ..]
-     * @param  array{nombre: string, cuit: string, telefono?: string|null}|null  $clienteNuevo
+     * @param  array{nombre: string, cuit?: string|null, telefono?: string|null}|null  $clienteNuevo
      * @param  float  $montoFiado  Parte del total que queda a crédito (no se cobra ahora). No es un
      *                             medio de pago más: no tiene ajuste, no suma a total_cobrado (no es
      *                             plata que entró a la caja), y exige un cliente identificado.
@@ -115,10 +115,28 @@ class ProcesadorDeCobro
             $clienteIdFinal = $clienteId;
 
             if (! $clienteIdFinal && $clienteNuevo) {
-                $clienteIdFinal = Cliente::firstOrCreate(
-                    ['empresa_id' => $pedidoActual->empresa_id, 'cuit' => $clienteNuevo['cuit']],
-                    ['nombre' => $clienteNuevo['nombre'], 'telefono' => $clienteNuevo['telefono'] ?? null],
-                )->id;
+                $cuitNuevo = $clienteNuevo['cuit'] ?? null;
+
+                // Con CUIT, firstOrCreate() evita duplicar si dos ventas
+                // cargan "cliente nuevo" con el mismo CUIT. Sin CUIT (ahora
+                // permitido: alcanza con el nombre, salvo Factura A) no se
+                // puede usar el mismo firstOrCreate() buscando por
+                // cuit=null — eso "encontraría" y reutilizaría cualquier
+                // otro cliente sin CUIT cargado de la empresa, mezclando
+                // clientes distintos sin que nadie lo pidiera. Se crea
+                // siempre nuevo en ese caso, igual criterio que la
+                // importación de ventas (nunca asumir una coincidencia de
+                // nombre sin que alguien la confirme a mano).
+                $clienteIdFinal = $cuitNuevo
+                    ? Cliente::firstOrCreate(
+                        ['empresa_id' => $pedidoActual->empresa_id, 'cuit' => $cuitNuevo],
+                        ['nombre' => $clienteNuevo['nombre'], 'telefono' => $clienteNuevo['telefono'] ?? null],
+                    )->id
+                    : Cliente::create([
+                        'empresa_id' => $pedidoActual->empresa_id,
+                        'nombre' => $clienteNuevo['nombre'],
+                        'telefono' => $clienteNuevo['telefono'] ?? null,
+                    ])->id;
             }
 
             if ($montoFiado > 0 && ! $clienteIdFinal) {
