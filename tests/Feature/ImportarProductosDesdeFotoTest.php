@@ -115,7 +115,9 @@ class ImportarProductosDesdeFotoTest extends TestCase
 
         $existente->refresh();
         $this->assertSame(800.0, (float) $existente->precio);
-        $this->assertDatabaseHas('productos', ['empresa_id' => $empresa->id, 'nombre' => 'Arroz 1kg', 'unidad' => 'kg']);
+        // "kg" matchea (sin importar mayúsculas) la opción estándar "Kg" del
+        // selector de unidad y se normaliza a esa grafía.
+        $this->assertDatabaseHas('productos', ['empresa_id' => $empresa->id, 'nombre' => 'Arroz 1kg', 'unidad' => 'Kg']);
 
         // La importación quedó registrada con sus cambios — deshacer() tiene
         // que funcionar sin ningún cambio, porque opera sobre

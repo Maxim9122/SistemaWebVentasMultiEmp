@@ -6,7 +6,9 @@ use App\Models\Empresa;
 use App\Models\Producto;
 use App\Models\User;
 use Illuminate\Foundation\Testing\DatabaseTransactions;
+use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\Hash;
+use Illuminate\Support\Facades\Http;
 use Tests\TestCase;
 
 /**
@@ -147,5 +149,70 @@ class SelectorUnidadProductoTest extends TestCase
         ])->assertRedirect()->assertSessionDoesntHaveErrors();
 
         $this->assertSame('Litro', $producto->refresh()->unidad);
+    }
+
+    /**
+     * Mismo camino que una importación real por foto/PDF: extraer -> la
+     * pantalla de mapeo/duplicados ya existente para Excel -> confirmar. La
+     * importación por Excel llega al mismo procesarLoteFilas(), así que
+     * alcanza con probar este camino.
+     */
+    private function importarPorFoto(User $admin, array $productos): \Illuminate\Testing\TestResponse
+    {
+        config(['services.anthropic.api_key' => 'test-key']);
+        Http::fake([
+            'api.anthropic.com/*' => Http::response([
+                'content' => [['type' => 'text', 'text' => json_encode(['productos' => $productos])]],
+            ], 200),
+        ]);
+
+        $this->actingAs($admin)->post(route('productos.importarFoto.extraer'), [
+            'foto' => UploadedFile::fake()->image('lista.jpg'),
+        ])->assertOk();
+
+        $respuestaConfirmarExtraccion = $this->actingAs($admin)->post(route('productos.importarFoto.confirmar'), [
+            'productos_json' => json_encode($productos),
+        ]);
+
+        $token = $respuestaConfirmarExtraccion->viewData('token');
+        $sugerencias = $respuestaConfirmarExtraccion->viewData('sugerencias');
+
+        return $this->actingAs($admin)->post(route('productos.importar.confirmar'), [
+            'token' => $token,
+            'mapeo' => $sugerencias,
+            'modo_duplicados' => 'actualizar',
+        ]);
+    }
+
+    public function test_importar_por_foto_normaliza_una_unidad_que_matchea_una_opcion_estandar_sin_importar_mayusculas(): void
+    {
+        $empresa = $this->crearEmpresa();
+        $admin = $this->crearAdmin($empresa);
+
+        $this->importarPorFoto($admin, [
+            ['nombre' => 'Arroz 1kg', 'codigo' => null, 'precio' => '1200', 'costo' => null, 'stock' => null, 'categoria' => null, 'marca' => null, 'unidad' => 'kg'],
+        ])->assertOk();
+
+        $this->assertDatabaseHas('productos', [
+            'empresa_id' => $empresa->id,
+            'nombre' => 'Arroz 1kg',
+            'unidad' => 'Kg',
+        ]);
+    }
+
+    public function test_importar_por_foto_deja_tal_cual_una_unidad_que_no_matchea_ninguna_opcion_estandar(): void
+    {
+        $empresa = $this->crearEmpresa();
+        $admin = $this->crearAdmin($empresa);
+
+        $this->importarPorFoto($admin, [
+            ['nombre' => 'Papel higienico', 'codigo' => null, 'precio' => '300', 'costo' => null, 'stock' => null, 'categoria' => null, 'marca' => null, 'unidad' => 'Resma'],
+        ])->assertOk();
+
+        $this->assertDatabaseHas('productos', [
+            'empresa_id' => $empresa->id,
+            'nombre' => 'Papel higienico',
+            'unidad' => 'Resma',
+        ]);
     }
 }

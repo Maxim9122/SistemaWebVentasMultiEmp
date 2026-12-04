@@ -68,6 +68,30 @@ class ProductoImportController extends Controller
         return in_array(mb_strtolower(trim($codigo)), self::CODIGOS_INVALIDOS, true);
     }
 
+    /**
+     * Si el valor importado matchea (sin importar mayúsculas/minúsculas) una
+     * de las opciones estándar del selector de unidad, se guarda con esa
+     * grafía estándar. Si no matchea ninguna, se deja tal cual vino del
+     * archivo (equivalente a la opción "Otra" del selector) en vez de
+     * perderlo o bloquear la importación.
+     */
+    private function normalizarUnidad(mixed $valorCrudo): ?string
+    {
+        if (blank($valorCrudo)) {
+            return null;
+        }
+
+        $valor = trim((string) $valorCrudo);
+
+        foreach (Producto::UNIDADES as $opcionEstandar) {
+            if (mb_strtolower($opcionEstandar) === mb_strtolower($valor)) {
+                return $opcionEstandar;
+            }
+        }
+
+        return $valor;
+    }
+
     public function subir(Request $request): View
     {
         $proveedores = Proveedor::query()
@@ -718,7 +742,7 @@ class ProductoImportController extends Controller
                 'stock' => is_numeric($datos['stock'] ?? null) ? (int) $datos['stock'] : 0,
                 'categoria' => blank($datos['categoria'] ?? null) ? null : trim((string) $datos['categoria']),
                 'marca' => blank($datos['marca'] ?? null) ? null : trim((string) $datos['marca']),
-                'unidad' => blank($datos['unidad'] ?? null) ? null : trim((string) $datos['unidad']),
+                'unidad' => $this->normalizarUnidad($datos['unidad'] ?? null),
                 'proveedor_id' => $proveedorId,
             ];
 
