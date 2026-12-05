@@ -322,12 +322,27 @@ class CarritoController extends Controller
                 $pesoKg = $producto->esPorPeso() ? ($itemSolicitado['peso_kg'] ?? null) : null;
                 $precioSolicitado = $itemSolicitado['precio_unitario'] ?? null;
 
-                // Mismo motivo que en agregarItem(): un producto por peso
-                // nunca se fusiona con una línea ya cargada, cada pesada es
-                // una línea propia.
-                $itemExistente = $producto->esPorPeso() ? null : $pedido->items()->where('producto_id', $producto->id)->first();
+                $itemExistente = $pedido->items()->where('producto_id', $producto->id)->first();
 
-                if ($itemExistente) {
+                // A diferencia de agregarItem() (balanza/alta manual, donde
+                // cada pesada es una línea propia porque corresponde a una
+                // pesada física distinta), acá un mismo producto mencionado
+                // en más de una carga de voz no es una pesada nueva — es la
+                // misma compra dicha de a partes, así que se acumula en una
+                // sola línea: se suman los kilos y el precio total ya
+                // calculado de cada mención, la cantidad de la línea sigue
+                // siendo 1.
+                if ($itemExistente && $producto->esPorPeso()) {
+                    $nuevoPeso = round((float) $itemExistente->peso_kg + (float) $pesoKg, 3);
+                    $nuevoPrecioTotal = round((float) $itemExistente->precio_unitario + (float) $precioSolicitado, 2);
+
+                    $itemExistente->update([
+                        'peso_kg' => $nuevoPeso,
+                        'precio_unitario' => $nuevoPrecioTotal,
+                        'precio_manual' => true,
+                        'subtotal' => $nuevoPrecioTotal,
+                    ]);
+                } elseif ($itemExistente) {
                     $nuevaCantidad = $itemExistente->cantidad + $cantidad;
                     $resolucion = $this->resolverPrecio(
                         $producto,

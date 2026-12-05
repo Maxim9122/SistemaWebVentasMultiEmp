@@ -113,7 +113,7 @@ class AgregarItemsEnLoteCarritoTest extends TestCase
         $this->assertSame(5, PedidoItem::where('pedido_id', $carrito->id)->first()->cantidad);
     }
 
-    public function test_un_producto_por_peso_nunca_se_fusiona_aunque_ya_haya_una_linea_del_mismo_producto(): void
+    public function test_un_producto_por_peso_se_fusiona_sumando_kilos_y_precio_si_ya_habia_una_linea(): void
     {
         $empresa = $this->crearEmpresa();
         $admin = $this->crearUsuario($empresa);
@@ -138,7 +138,13 @@ class AgregarItemsEnLoteCarritoTest extends TestCase
             ],
         ])->assertRedirect();
 
-        $this->assertSame(2, PedidoItem::where('pedido_id', $carrito->id)->where('producto_id', $osobuco->id)->count());
+        $this->assertSame(1, PedidoItem::where('pedido_id', $carrito->id)->where('producto_id', $osobuco->id)->count());
+
+        $item = PedidoItem::where('pedido_id', $carrito->id)->where('producto_id', $osobuco->id)->first();
+        $this->assertEqualsWithDelta(3.0, (float) $item->peso_kg, 0.001);
+        $this->assertEqualsWithDelta(13500.0, (float) $item->precio_unitario, 0.01);
+        $this->assertEqualsWithDelta(13500.0, (float) $item->subtotal, 0.01);
+        $this->assertTrue((bool) $item->precio_manual);
     }
 
     public function test_item_por_peso_sin_precio_unitario_falla_validacion_sin_crear_nada(): void
