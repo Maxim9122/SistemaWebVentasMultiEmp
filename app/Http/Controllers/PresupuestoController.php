@@ -215,6 +215,9 @@ class PresupuestoController extends Controller
 
         $producto = Producto::findOrFail($request->validated('producto_id'));
         $cantidad = $producto->esPorPeso() ? 1 : (int) $request->validated('cantidad');
+        $pesoKg = $producto->esPorPeso() ? $request->validated('peso_kg') : null;
+        $precioSolicitado = $request->validated('precio_unitario');
+        $puedeCambiar = $request->user()->puedeCambiarPrecioVenta();
 
         // Un producto por peso nunca se fusiona con una línea ya cargada
         // (cada pesada es un precio propio, calculado aparte por la
@@ -225,12 +228,13 @@ class PresupuestoController extends Controller
         if ($itemExistente) {
             $nuevaCantidad = $itemExistente->cantidad + $cantidad;
             $resolucion = $this->resolverPrecio(
-                $request,
                 $producto,
                 $nuevaCantidad,
                 (bool) $itemExistente->precio_manual,
                 (float) $itemExistente->precio_unitario,
                 conservarManualSiNoSeEnviaPrecio: true,
+                precioSolicitado: $precioSolicitado,
+                puedeCambiar: $puedeCambiar,
             );
 
             $itemExistente->update([
@@ -240,13 +244,22 @@ class PresupuestoController extends Controller
                 'subtotal' => round($nuevaCantidad * $resolucion['precio'], 2),
             ]);
         } else {
-            $resolucion = $this->resolverPrecio($request, $producto, $cantidad, false, (float) $producto->precio, conservarManualSiNoSeEnviaPrecio: false);
+            $resolucion = $this->resolverPrecio(
+                $producto,
+                $cantidad,
+                false,
+                (float) $producto->precio,
+                conservarManualSiNoSeEnviaPrecio: false,
+                precioSolicitado: $precioSolicitado,
+                puedeCambiar: $puedeCambiar,
+            );
 
             PedidoItem::create([
                 'pedido_id' => $pedido->id,
                 'producto_id' => $producto->id,
                 'nombre_producto' => $producto->nombre,
                 'cantidad' => $cantidad,
+                'peso_kg' => $pesoKg,
                 'precio_original' => $producto->precio,
                 'precio_unitario' => $resolucion['precio'],
                 'precio_manual' => $resolucion['manual'],
@@ -268,16 +281,18 @@ class PresupuestoController extends Controller
         $producto = $item->producto ?? new Producto(['precio' => $item->precio_original]);
         $cantidad = $producto->esPorPeso() ? 1 : (int) $request->validated('cantidad');
         $resolucion = $this->resolverPrecio(
-            $request,
             $producto,
             $cantidad,
             (bool) $item->precio_manual,
             (float) $item->precio_unitario,
             conservarManualSiNoSeEnviaPrecio: false,
+            precioSolicitado: $request->validated('precio_unitario'),
+            puedeCambiar: $request->user()->puedeCambiarPrecioVenta(),
         );
 
         $item->update([
             'cantidad' => $cantidad,
+            'peso_kg' => $producto->esPorPeso() ? ($request->validated('peso_kg') ?? $item->peso_kg) : null,
             'precio_unitario' => $resolucion['precio'],
             'precio_manual' => $resolucion['manual'],
             'subtotal' => round($cantidad * $resolucion['precio'], 2),
@@ -387,7 +402,7 @@ class PresupuestoController extends Controller
         $this->autorizar($request, $pedido);
         $this->asegurarEsPresupuesto($pedido);
 
-        $pedido->load(['items', 'vendedor', 'cliente']);
+        $pedido->load(['items.producto', 'vendedor', 'cliente']);
 
         return response($pdf->generarPresupuesto($pedido), 200, [
             'Content-Type' => 'application/pdf',
@@ -400,7 +415,7 @@ class PresupuestoController extends Controller
         $this->autorizar($request, $pedido);
         $this->asegurarEsPresupuesto($pedido);
 
-        $pedido->load(['items', 'vendedor', 'cliente']);
+        $pedido->load(['items.producto', 'vendedor', 'cliente']);
 
         return response($pdf->generarPresupuestoHtml($pedido, modoWeb: true));
     }
@@ -412,7 +427,7 @@ class PresupuestoController extends Controller
 
         $request->validate(['email' => ['required', 'email', 'max:255']]);
 
-        $pedido->load(['items', 'vendedor', 'cliente']);
+        $pedido->load(['items.producto', 'vendedor', 'cliente']);
 
         try {
             $envio->enviarPorEmail(
@@ -462,12 +477,13 @@ class PresupuestoController extends Controller
      * @return array{precio: float, manual: bool}
      */
     private function resolverPrecio(
-        AgregarItemCarritoRequest $request,
         Producto $producto,
         int $cantidad,
         bool $eraManual,
         float $precioManualPrevio,
         bool $conservarManualSiNoSeEnviaPrecio,
+        ?float $precioSolicitado,
+        bool $puedeCambiar,
     ): array {
         // Un producto por peso no tiene "precio de catálogo" que aplicar —
         // el precio es siempre el que se cargó a mano (ya calculado por la
@@ -475,11 +491,8 @@ class PresupuestoController extends Controller
         // (no es una excepción al precio normal, es la única forma de
         // vender este tipo de producto).
         if ($producto->esPorPeso()) {
-            return ['precio' => (float) $request->validated('precio_unitario'), 'manual' => true];
+            return ['precio' => (float) $precioSolicitado, 'manual' => true];
         }
-
-        $precioSolicitado = $request->validated('precio_unitario');
-        $puedeCambiar = $request->user()->puedeCambiarPrecioVenta();
 
         if ($puedeCambiar && filled($precioSolicitado)) {
             return ['precio' => (float) $precioSolicitado, 'manual' => true];

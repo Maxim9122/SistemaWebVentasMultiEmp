@@ -272,7 +272,7 @@
                                 <span class="block text-xs text-amber-600">Precio especial</span>
                             @endif
                         </td>
-                        <td class="px-4 py-2 text-right">{{ $item->cantidad }}</td>
+                        <td class="px-4 py-2 text-right">{{ $item->cantidadParaMostrar() }}</td>
                         <td class="px-4 py-2 text-right">${{ number_format($item->precio_unitario, 2, ',', '.') }}</td>
                         <td class="px-4 py-2 text-right">${{ number_format($item->subtotal, 2, ',', '.') }}</td>
                     </tr>

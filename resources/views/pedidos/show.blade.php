@@ -30,7 +30,7 @@
                 @foreach ($pedido->items as $item)
                     <tr>
                         <td class="px-4 py-2">{{ $item->nombre_producto }}</td>
-                        <td class="px-4 py-2 text-right">{{ $item->cantidad }}</td>
+                        <td class="px-4 py-2 text-right">{{ $item->cantidadParaMostrar() }}</td>
                         <td class="px-4 py-2 text-right">${{ number_format($item->subtotal, 2, ',', '.') }}</td>
                     </tr>
                 @endforeach

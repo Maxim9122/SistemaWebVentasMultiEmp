@@ -56,6 +56,10 @@ return [
     'anthropic' => [
         'api_key' => env('ANTHROPIC_API_KEY'),
         'vision_model' => env('ANTHROPIC_VISION_MODEL', 'claude-sonnet-5-5'),
+        // Solo interpretación lingüística de una frase corta (venta por
+        // voz) — sin catálogo ni razonamiento complejo, alcanza un modelo
+        // chico y más barato que el de visión.
+        'text_model' => env('ANTHROPIC_TEXT_MODEL', 'claude-haiku-5-5'),
     ],
 
     'openfoodfacts' => [

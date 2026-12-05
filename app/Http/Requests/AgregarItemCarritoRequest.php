@@ -33,6 +33,11 @@ class AgregarItemCarritoRequest extends FormRequest
         $reglas = [
             'cantidad' => $esPorPeso ? ['nullable', 'integer', 'min:1'] : ['required', 'integer', 'min:1'],
             'precio_unitario' => $esPorPeso ? ['required', 'numeric', 'min:0.01'] : ['nullable', 'numeric', 'min:0'],
+            // Puramente informativo (ticket/reportes) — nunca obligatorio: si
+            // no se conoce el peso exacto (ej. el cajero solo tiene el total
+            // de la balanza a mano), la línea se sigue cargando igual que
+            // siempre, solo que sin ese dato.
+            'peso_kg' => ['nullable', 'numeric', 'min:0.001'],
         ];
 
         // Al actualizar una línea existente (ruta con {item}) no se cambia de producto.

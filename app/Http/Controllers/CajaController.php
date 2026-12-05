@@ -79,7 +79,7 @@ class CajaController extends Controller
         $this->asegurarEnCaja($pedido);
 
         return view('caja.show', [
-            'pedido' => $pedido->load(['items', 'vendedor']),
+            'pedido' => $pedido->load(['items.producto', 'vendedor']),
             'empresa' => $request->user()->empresa,
             'clientes' => Cliente::where('empresa_id', $request->user()->empresa_id)->where('activo', true)->orderBy('nombre')->get(),
             'intentoQrPendiente' => IntentoPagoMercadopago::pendienteParaPedido($pedido->id),

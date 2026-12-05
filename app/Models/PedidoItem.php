@@ -15,6 +15,7 @@ class PedidoItem extends Model
         'producto_id',
         'nombre_producto',
         'cantidad',
+        'peso_kg',
         'precio_original',
         'precio_unitario',
         'precio_manual',
@@ -25,6 +26,7 @@ class PedidoItem extends Model
     {
         return [
             'cantidad' => 'integer',
+            'peso_kg' => 'decimal:3',
             'precio_original' => 'decimal:2',
             'precio_unitario' => 'decimal:2',
             'precio_manual' => 'boolean',
@@ -51,5 +53,20 @@ class PedidoItem extends Model
     {
         return ! $this->precio_manual
             && bccomp((string) $this->precio_unitario, (string) $this->precio_original, 2) !== 0;
+    }
+
+    /**
+     * La cantidad "real" para mostrar al cliente/vendedor (ticket, detalle de
+     * venta, reportes) — para un producto por peso, `cantidad` siempre vale 1
+     * (no es la cantidad real, ver Producto::esPorPeso()), así que ahí hay
+     * que mostrar el peso guardado en su lugar cuando se conoce.
+     */
+    public function cantidadParaMostrar(): string
+    {
+        if ($this->producto?->esPorPeso() && $this->peso_kg !== null) {
+            return number_format((float) $this->peso_kg, 3, ',', '.').' kg';
+        }
+
+        return (string) $this->cantidad;
     }
 }

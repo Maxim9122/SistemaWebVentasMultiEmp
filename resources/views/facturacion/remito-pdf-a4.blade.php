@@ -68,7 +68,7 @@
             @foreach ($pedido->items as $item)
                 <tr>
                     <td>{{ $item->nombre_producto }}</td>
-                    <td class="num">{{ $item->cantidad }}</td>
+                    <td class="num">{{ $item->cantidadParaMostrar() }}</td>
                     <td class="num">${{ number_format((float) $item->precio_unitario, 2, ',', '.') }}</td>
                     <td class="num">${{ number_format((float) $item->subtotal, 2, ',', '.') }}</td>
                 </tr>
