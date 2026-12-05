@@ -132,16 +132,22 @@ class InterpretacionVentaPorVozService
                     ],
                     'cliente_mencionado' => ['type' => ['string', 'null']],
                     'forma_pago_mencionada' => [
-                        'type' => ['string', 'null'],
-                        'enum' => ['efectivo', 'tarjeta', 'transferencia', 'fiado', null],
+                        'anyOf' => [
+                            ['type' => 'string', 'enum' => ['efectivo', 'tarjeta', 'transferencia', 'fiado']],
+                            ['type' => 'null'],
+                        ],
                     ],
                     'tipo_comprobante_mencionado' => [
-                        'type' => ['string', 'null'],
-                        'enum' => ['remito', 'factura', null],
+                        'anyOf' => [
+                            ['type' => 'string', 'enum' => ['remito', 'factura']],
+                            ['type' => 'null'],
+                        ],
                     ],
                     'tipo_factura_mencionada' => [
-                        'type' => ['string', 'null'],
-                        'enum' => ['A', 'B', 'C', null],
+                        'anyOf' => [
+                            ['type' => 'string', 'enum' => ['A', 'B', 'C']],
+                            ['type' => 'null'],
+                        ],
                     ],
                 ],
                 'required' => [
