@@ -189,7 +189,7 @@ class VentaController extends Controller
 
         return view('ventas.show', [
             'pedido' => $pedido->load([
-                'items', 'vendedor', 'cajero', 'cliente', 'factura.cliente', 'factura.notaCredito', 'modificaciones.user',
+                'items.producto', 'vendedor', 'cajero', 'cliente', 'factura.cliente', 'factura.notaCredito', 'modificaciones.user',
                 'facturas' => fn ($q) => $q->orderByDesc('id'),
                 'facturas.notaCredito',
             ]),
@@ -407,7 +407,7 @@ class VentaController extends Controller
             abort(404);
         }
 
-        $pedido->load(['items', 'vendedor', 'cajero']);
+        $pedido->load(['items.producto', 'vendedor', 'cajero']);
 
         return response($pdf->generarFactura($factura, $pedido), 200, [
             'Content-Type' => 'application/pdf',
@@ -434,7 +434,7 @@ class VentaController extends Controller
             abort(404);
         }
 
-        $pedido->load(['items', 'vendedor', 'cajero']);
+        $pedido->load(['items.producto', 'vendedor', 'cajero']);
 
         return response($pdf->generarFacturaHtml($factura, $pedido, modoWeb: true));
     }
@@ -450,7 +450,7 @@ class VentaController extends Controller
             abort(404);
         }
 
-        $pedido->load(['items', 'vendedor', 'cajero']);
+        $pedido->load(['items.producto', 'vendedor', 'cajero']);
 
         return response($pdf->generarNotaCreditoHtml($notaCredito, $pedido, modoWeb: true));
     }
@@ -464,7 +464,7 @@ class VentaController extends Controller
             abort(404);
         }
 
-        $pedido->load(['items', 'vendedor', 'cajero']);
+        $pedido->load(['items.producto', 'vendedor', 'cajero']);
 
         return response($pdf->generarRemitoHtml($pedido, modoWeb: true));
     }
@@ -480,7 +480,7 @@ class VentaController extends Controller
             abort(404);
         }
 
-        $pedido->load(['items', 'vendedor', 'cajero']);
+        $pedido->load(['items.producto', 'vendedor', 'cajero']);
 
         return response($pdf->generarNotaCredito($notaCredito, $pedido), 200, [
             'Content-Type' => 'application/pdf',
@@ -497,7 +497,7 @@ class VentaController extends Controller
             abort(404);
         }
 
-        $pedido->load(['items', 'vendedor', 'cajero']);
+        $pedido->load(['items.producto', 'vendedor', 'cajero']);
 
         return response($pdf->generarRemito($pedido), 200, [
             'Content-Type' => 'application/pdf',
@@ -512,7 +512,7 @@ class VentaController extends Controller
 
         $request->validate(['email' => ['required', 'email', 'max:255']]);
 
-        $pedido->load(['items', 'vendedor', 'cajero']);
+        $pedido->load(['items.producto', 'vendedor', 'cajero']);
 
         $factura = $pedido->factura;
         $esFactura = $pedido->tipo_comprobante === 'factura' && $factura?->cae;

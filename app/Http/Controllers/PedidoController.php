@@ -53,7 +53,7 @@ class PedidoController extends Controller
         $this->asegurarProgramado($pedido);
 
         return view('pedidos.show', [
-            'pedido' => $pedido->load(['items', 'vendedor']),
+            'pedido' => $pedido->load(['items.producto', 'vendedor']),
         ]);
     }
 

@@ -18,7 +18,7 @@ class TicketPublicoController extends Controller
 {
     public function __invoke(Pedido $pedido, string $tipo, ComprobantePdfService $pdf): Response
     {
-        $pedido->load(['items', 'vendedor', 'cajero', 'empresa', 'cliente', 'factura']);
+        $pedido->load(['items.producto', 'vendedor', 'cajero', 'empresa', 'cliente', 'factura']);
 
         [$contenido, $nombreArchivo] = match ($tipo) {
             'presupuesto' => $this->presupuesto($pedido, $pdf),

@@ -244,7 +244,7 @@ class ProductoController extends Controller
         $productos = Producto::where('empresa_id', $request->user()->empresa_id)
             ->where('activo', true)
             ->whereIn('id', $ids)
-            ->get(['id', 'nombre', 'precio']);
+            ->get(['id', 'nombre', 'precio', 'unidad']);
 
         return response()->json($productos->map(fn (Producto $producto) => [
             'id' => $producto->id,

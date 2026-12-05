@@ -47,14 +47,25 @@ class ReporteProductoController extends Controller
                 ->when($fechaHasta, fn ($q) => $q->whereDate('pedidos.cobrado_at', '<=', $fechaHasta));
 
             $items = (clone $baseQuery)
-                ->with(['pedido.items', 'pedido.vendedor', 'pedido.cajero', 'pedido.factura'])
+                ->with(['pedido.items.producto', 'pedido.vendedor', 'pedido.cajero', 'pedido.factura'])
                 ->orderByDesc('pedidos.cobrado_at')
                 ->select('pedido_items.*')
                 ->paginate($porPagina)
                 ->withQueryString();
 
+            // Todos los ítems de esta página son del mismo $producto (ver
+            // where() de $baseQuery) — se fija la relación a mano en vez de
+            // dejar que cantidadParaMostrar() la cargue sola por cada fila,
+            // que repetiría la misma consulta una vez por ítem.
+            $items->each(fn (PedidoItem $item) => $item->setRelation('producto', $producto));
+
+            // Por peso, "cantidad" es siempre 1 (ver Producto::esPorPeso())
+            // — lo real vendido son los kilos, así que el total se suma
+            // sobre peso_kg en vez de cantidad.
             $totales = (clone $baseQuery)
-                ->selectRaw('COALESCE(SUM(pedido_items.cantidad), 0) as cantidad_total, COALESCE(SUM(pedido_items.subtotal), 0) as importe_total')
+                ->selectRaw($producto->esPorPeso()
+                    ? 'COALESCE(SUM(pedido_items.peso_kg), 0) as cantidad_total, COALESCE(SUM(pedido_items.subtotal), 0) as importe_total'
+                    : 'COALESCE(SUM(pedido_items.cantidad), 0) as cantidad_total, COALESCE(SUM(pedido_items.subtotal), 0) as importe_total')
                 ->first();
         }
 

@@ -91,7 +91,8 @@
                             {{ $item->nombre_producto }}
                             @if ($item->producto?->esPorPeso())
                                 <span class="block text-xs text-amber-600">
-                                    Pesado — ${{ number_format($item->precio_original, 2, ',', '.') }} el kg
+                                    Pesado{{ $item->peso_kg !== null ? ': '.number_format((float) $item->peso_kg, 3, ',', '.').' kg' : '' }}
+                                    — ${{ number_format($item->precio_original, 2, ',', '.') }} el kg
                                 </span>
                             @endif
                         </td>
@@ -101,6 +102,9 @@
                                 @method('PUT')
                                 @if ($item->producto?->esPorPeso())
                                     <input type="hidden" name="cantidad" value="1">
+                                    <input type="number" name="peso_kg" value="{{ $item->peso_kg }}" placeholder="Kilos"
+                                        step="0.001" min="0.001"
+                                        class="w-20 rounded border border-slate-300 text-sm focus:border-slate-500 focus:ring-slate-500">
                                     <input type="number" name="precio_unitario" value="{{ $item->precio_unitario }}"
                                         step="0.01" min="0.01" required
                                         class="w-28 rounded border border-slate-300 text-sm focus:border-slate-500 focus:ring-slate-500">
@@ -157,6 +161,11 @@
                 <input id="precio_unitario" name="precio_unitario" type="number" step="0.01" min="0" placeholder="Catálogo"
                     class="w-28 rounded border border-slate-300 text-sm focus:border-slate-500 focus:ring-slate-500">
                 <p id="ayuda_precio_kg" class="hidden text-xs text-slate-500 mt-1"></p>
+            </div>
+            <div id="campo_peso_kg" class="hidden">
+                <label for="peso_kg" class="block text-sm font-medium mb-1">Kilos</label>
+                <input id="peso_kg" name="peso_kg" type="number" step="0.001" min="0.001" placeholder="Opcional"
+                    class="w-20 rounded border border-slate-300 text-sm focus:border-slate-500 focus:ring-slate-500">
             </div>
             <button type="submit" class="rounded bg-slate-900 text-white px-4 py-2 text-sm font-medium hover:bg-slate-800">
                 Agregar
@@ -237,6 +246,8 @@
             const labelPrecioUnitario = document.getElementById('label_precio_unitario');
             const inputPrecioUnitario = document.getElementById('precio_unitario');
             const ayudaPrecioKg = document.getElementById('ayuda_precio_kg');
+            const campoPesoKg = document.getElementById('campo_peso_kg');
+            const inputPesoKg = document.getElementById('peso_kg');
             const form = document.getElementById('form_agregar_producto');
             const puedeCambiarPrecio = form.dataset.puedeCambiarPrecio === '1';
 
@@ -290,6 +301,7 @@
                 input.value = datos.nombre;
                 cantidadInput.value = 1;
                 inputPrecioUnitario.value = datos.precio;
+                inputPesoKg.value = datos.peso_kg ?? '';
                 resultados = [];
                 indiceActivo = -1;
                 renderizar();
@@ -308,6 +320,7 @@
 
                 campoCantidad.classList.toggle('hidden', esPorPeso);
                 campoPrecioUnitario.classList.toggle('hidden', ! esPorPeso && ! puedeCambiarPrecio);
+                campoPesoKg.classList.toggle('hidden', ! esPorPeso);
 
                 if (esPorPeso) {
                     cantidadInput.value = 1;
@@ -315,6 +328,7 @@
                     inputPrecioUnitario.placeholder = 'Total ya pesado';
                     inputPrecioUnitario.required = true;
                     inputPrecioUnitario.value = '';
+                    inputPesoKg.value = '';
                     ayudaPrecioKg.textContent = 'Precio por kg: $' + formatearPrecio(producto.precio);
                     ayudaPrecioKg.classList.remove('hidden');
                 } else {

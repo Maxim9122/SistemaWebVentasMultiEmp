@@ -306,9 +306,15 @@ class ProcesadorDeCobro
      * especiales de las líneas que no se tocaron. Las líneas nuevas o con
      * cantidad distinta siempre se recotizan automático.
      *
+     * Por la misma clave producto_id:cantidad también se conserva el
+     * peso_kg de esa línea anterior (un producto por peso siempre tiene
+     * precio_manual=true, así que ya cae dentro del mismo lookup) — sin
+     * esto, editar una venta sin tocar una línea por peso borraría
+     * silenciosamente el kilaje real ya cargado.
+     *
      * @param  list<array{producto_id: int, cantidad: int, precio_unitario?: float|null}>  $itemsPropuestos
      * @param  Collection<int, PedidoItem>|null  $itemsActuales
-     * @return array{items: list<array{producto_id: int, nombre_producto: string, cantidad: int, precio_original: float, precio_unitario: float, precio_manual: bool, subtotal: float}>, total: float}
+     * @return array{items: list<array{producto_id: int, nombre_producto: string, cantidad: int, peso_kg: float|null, precio_original: float, precio_unitario: float, precio_manual: bool, subtotal: float}>, total: float}
      */
     public function resolverItems(array $itemsPropuestos, ?Collection $itemsActuales = null): array
     {
@@ -330,6 +336,7 @@ class ProcesadorDeCobro
             $precioManualSolicitado = $propuesta['precio_unitario'] ?? null;
             $clave = $producto->id.':'.$cantidad;
             $itemManualPrevio = $actualesPorClave->get($clave);
+            $pesoKg = $itemManualPrevio?->peso_kg !== null ? (float) $itemManualPrevio->peso_kg : null;
 
             if ($precioManualSolicitado !== null) {
                 $precio = (float) $precioManualSolicitado;
@@ -348,6 +355,7 @@ class ProcesadorDeCobro
                 'producto_id' => $producto->id,
                 'nombre_producto' => $producto->nombre,
                 'cantidad' => $cantidad,
+                'peso_kg' => $pesoKg,
                 'precio_original' => (float) $producto->precio,
                 'precio_unitario' => $precio,
                 'precio_manual' => $manual,
@@ -493,6 +501,7 @@ class ProcesadorDeCobro
                     'producto_id' => $item['producto_id'],
                     'nombre_producto' => $item['nombre_producto'],
                     'cantidad' => $item['cantidad'],
+                    'peso_kg' => $item['peso_kg'],
                     'precio_original' => $item['precio_original'],
                     'precio_unitario' => $item['precio_unitario'],
                     'precio_manual' => $item['precio_manual'],
@@ -681,6 +690,7 @@ class ProcesadorDeCobro
                     'producto_id' => $item['producto_id'],
                     'nombre_producto' => $item['nombre_producto'],
                     'cantidad' => $item['cantidad'],
+                    'peso_kg' => $item['peso_kg'],
                     'precio_original' => $item['precio_original'],
                     'precio_unitario' => $item['precio_unitario'],
                     'precio_manual' => $item['precio_manual'],
@@ -745,6 +755,7 @@ class ProcesadorDeCobro
                     'producto_id' => $item['producto_id'],
                     'nombre_producto' => $item['nombre_producto'],
                     'cantidad' => $item['cantidad'],
+                    'peso_kg' => $item['peso_kg'],
                     'precio_original' => $item['precio_original'],
                     'precio_unitario' => $item['precio_unitario'],
                     'precio_manual' => $item['precio_manual'],

@@ -279,9 +279,8 @@
                                 <tr class="text-left text-xs text-slate-500 border-b">
                                     <th class="px-2 py-2 font-medium">Producto</th>
                                     <th class="px-2 py-2 font-medium w-24">Cantidad</th>
-                                    @if ($puedeCambiarPrecio)
-                                        <th class="px-2 py-2 font-medium w-28">Precio</th>
-                                    @endif
+                                    <th class="px-2 py-2 font-medium w-20">Kilos</th>
+                                    <th class="px-2 py-2 font-medium w-28">Precio</th>
                                     <th class="px-2 py-2"></th>
                                 </tr>
                             </thead>
@@ -627,7 +626,8 @@
                                     <button type="button" class="btn-carga-rapida text-slate-500 hover:text-slate-900" title="Agregar al carrito o a un presupuesto"
                                         data-id="{{ $producto->id }}"
                                         data-nombre="{{ $producto->nombre }}"
-                                        data-precio="{{ $producto->precio }}">
+                                        data-precio="{{ $producto->precio }}"
+                                        data-es-por-peso="{{ $producto->esPorPeso() ? '1' : '0' }}">
                                         <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="w-4 h-4">
                                             <circle cx="9" cy="21" r="1"/>
                                             <circle cx="20" cy="21" r="1"/>
@@ -877,6 +877,7 @@
             function agregarFila(producto) {
                 const fila = document.createElement('tr');
                 fila.dataset.productoId = producto.id;
+                fila.dataset.esPorPeso = producto.esPorPeso ? '1' : '0';
 
                 const celdaNombre = document.createElement('td');
                 celdaNombre.className = 'px-2 py-1.5';
@@ -885,27 +886,66 @@
 
                 const celdaCantidad = document.createElement('td');
                 celdaCantidad.className = 'px-2 py-1.5';
-                const inputCantidad = document.createElement('input');
-                inputCantidad.type = 'number';
-                inputCantidad.min = '1';
-                inputCantidad.step = '1';
-                inputCantidad.value = '1';
-                inputCantidad.className = 'carga-rapida-cantidad w-20 rounded border border-slate-300 text-sm px-2 py-1 focus:border-slate-500 focus:ring-slate-500';
-                celdaCantidad.appendChild(inputCantidad);
+
+                if (producto.esPorPeso) {
+                    // Un producto por peso siempre se vende "cantidad 1" —
+                    // lo real es el peso, no una cantidad de unidades (ver
+                    // Producto::esPorPeso() y el mismo criterio ya usado en
+                    // el carrito/presupuesto).
+                    celdaCantidad.textContent = '—';
+                } else {
+                    const inputCantidad = document.createElement('input');
+                    inputCantidad.type = 'number';
+                    inputCantidad.min = '1';
+                    inputCantidad.step = '1';
+                    inputCantidad.value = '1';
+                    inputCantidad.className = 'carga-rapida-cantidad w-20 rounded border border-slate-300 text-sm px-2 py-1 focus:border-slate-500 focus:ring-slate-500';
+                    celdaCantidad.appendChild(inputCantidad);
+                }
+
                 fila.appendChild(celdaCantidad);
 
-                if (puedeCambiarPrecio) {
-                    const celdaPrecio = document.createElement('td');
-                    celdaPrecio.className = 'px-2 py-1.5';
+                const celdaKilos = document.createElement('td');
+                celdaKilos.className = 'px-2 py-1.5';
+
+                if (producto.esPorPeso) {
+                    const inputKilos = document.createElement('input');
+                    inputKilos.type = 'number';
+                    inputKilos.min = '0.001';
+                    inputKilos.step = '0.001';
+                    inputKilos.placeholder = 'Opcional';
+                    inputKilos.className = 'carga-rapida-kilos w-20 rounded border border-slate-300 text-sm px-2 py-1 focus:border-slate-500 focus:ring-slate-500';
+                    celdaKilos.appendChild(inputKilos);
+                } else {
+                    celdaKilos.textContent = '—';
+                }
+
+                fila.appendChild(celdaKilos);
+
+                const celdaPrecio = document.createElement('td');
+                celdaPrecio.className = 'px-2 py-1.5';
+
+                // Por peso: el precio total ya pesado es la única forma de
+                // vender este producto (igual que en el carrito), así que el
+                // campo va siempre, sin importar el permiso de precio
+                // especial. Si no, solo aparece cuando hay permiso.
+                if (producto.esPorPeso || puedeCambiarPrecio) {
                     const inputPrecio = document.createElement('input');
                     inputPrecio.type = 'number';
                     inputPrecio.min = '0';
                     inputPrecio.step = '0.01';
-                    inputPrecio.value = producto.precio;
+                    if (producto.esPorPeso) {
+                        inputPrecio.placeholder = 'Total ya pesado';
+                    } else {
+                        inputPrecio.value = producto.precio;
+                    }
                     inputPrecio.className = 'carga-rapida-precio w-24 rounded border border-slate-300 text-sm px-2 py-1 focus:border-slate-500 focus:ring-slate-500';
                     celdaPrecio.appendChild(inputPrecio);
-                    fila.appendChild(celdaPrecio);
+                } else {
+                    celdaPrecio.textContent = '—';
                 }
+
+                fila.appendChild(celdaPrecio);
 
                 const celdaQuitar = document.createElement('td');
                 celdaQuitar.className = 'px-2 py-1.5';
@@ -917,8 +957,12 @@
                 fila.appendChild(celdaQuitar);
 
                 filas.appendChild(fila);
-                inputCantidad.focus();
-                inputCantidad.select();
+
+                const campoAEnfocar = fila.querySelector('.carga-rapida-cantidad, .carga-rapida-precio');
+                if (campoAEnfocar) {
+                    campoAEnfocar.focus();
+                    campoAEnfocar.select();
+                }
             }
 
             // Delegado: cubre cualquier fila agregada, sin importar cuándo.
@@ -946,7 +990,12 @@
                     // El único caso donde no hace falta pedirle nada al
                     // servidor: ya se tienen nombre/precio en el data-* del
                     // botón que se clickeó.
-                    productos = [{ id: productoClickeado.id, nombre: productoClickeado.nombre, precio: productoClickeado.precio }];
+                    productos = [{
+                        id: productoClickeado.id,
+                        nombre: productoClickeado.nombre,
+                        precio: productoClickeado.precio,
+                        esPorPeso: productoClickeado.esPorPeso,
+                    }];
                 } else {
                     try {
                         const cuerpo = new FormData();
@@ -979,7 +1028,12 @@
 
             document.querySelectorAll('.btn-carga-rapida').forEach(function (boton) {
                 boton.addEventListener('click', function () {
-                    const productoClickeado = { id: boton.dataset.id, nombre: boton.dataset.nombre, precio: boton.dataset.precio };
+                    const productoClickeado = {
+                        id: boton.dataset.id,
+                        nombre: boton.dataset.nombre,
+                        precio: boton.dataset.precio,
+                        esPorPeso: boton.dataset.esPorPeso === '1',
+                    };
                     const seleccionGuardada = leerSeleccionGuardada();
 
                     // Si el producto en el que se clickeó el carrito está
@@ -1024,19 +1078,35 @@
 
                 const productos = [];
                 for (const fila of filasCargadas) {
-                    const cantidad = parseInt(fila.querySelector('.carga-rapida-cantidad').value, 10);
+                    const esPorPeso = fila.dataset.esPorPeso === '1';
+                    const campoPrecioFila = fila.querySelector('.carga-rapida-precio');
 
-                    if (! cantidad || cantidad < 1) {
+                    let cantidad = 1;
+
+                    if (! esPorPeso) {
+                        cantidad = parseInt(fila.querySelector('.carga-rapida-cantidad').value, 10);
+
+                        if (! cantidad || cantidad < 1) {
+                            mostrarFormularioNormal();
+                            campoError.textContent = 'Revisá la cantidad de "' + fila.children[0].textContent + '".';
+                            campoError.classList.remove('hidden');
+                            return;
+                        }
+                    } else if (! campoPrecioFila || campoPrecioFila.value === '') {
                         mostrarFormularioNormal();
-                        campoError.textContent = 'Revisá la cantidad de "' + fila.children[0].textContent + '".';
+                        campoError.textContent = '"' + fila.children[0].textContent + '" es un producto por peso — necesita indicar el precio.';
                         campoError.classList.remove('hidden');
                         return;
                     }
 
                     const item = { producto_id: fila.dataset.productoId, cantidad: cantidad };
-                    const campoPrecioFila = fila.querySelector('.carga-rapida-precio');
                     if (campoPrecioFila && campoPrecioFila.value !== '') {
                         item.precio_unitario = campoPrecioFila.value;
+                    }
+
+                    const campoKilosFila = fila.querySelector('.carga-rapida-kilos');
+                    if (campoKilosFila && campoKilosFila.value !== '') {
+                        item.peso_kg = campoKilosFila.value;
                     }
                     productos.push(item);
                 }
@@ -1058,6 +1128,9 @@
                     cuerpo.append('productos[' + indice + '][cantidad]', item.cantidad);
                     if (item.precio_unitario !== undefined) {
                         cuerpo.append('productos[' + indice + '][precio_unitario]', item.precio_unitario);
+                    }
+                    if (item.peso_kg !== undefined) {
+                        cuerpo.append('productos[' + indice + '][peso_kg]', item.peso_kg);
                     }
                 });
 

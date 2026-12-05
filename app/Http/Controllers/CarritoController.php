@@ -3,7 +3,9 @@
 namespace App\Http\Controllers;
 
 use App\Http\Requests\AgregarItemCarritoRequest;
+use App\Http\Requests\AgregarItemsEnLoteCarritoRequest;
 use App\Http\Requests\CerrarCarritoRequest;
+use App\Http\Requests\InterpretarVozCarritoRequest;
 use App\Models\Cliente;
 use App\Models\Empresa;
 use App\Models\Factura;
@@ -12,13 +14,18 @@ use App\Models\Pedido;
 use App\Models\PedidoItem;
 use App\Models\Producto;
 use App\Models\User;
+use App\Services\Carrito\BuscadorProductoCarritoService;
 use App\Services\Facturacion\EmisionComprobanteService;
 use App\Services\LectorCodigoBalanza;
 use App\Services\MercadoPago\MercadoPagoQrService;
 use App\Services\ProcesadorDeCobro;
+use App\Services\VentaPorVoz\Exceptions\InterpretacionVozException;
+use App\Services\VentaPorVoz\InterpretacionVentaPorVozService;
+use App\Services\VentaPorVoz\ResolucionVentaPorVozService;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\DB;
 use Illuminate\View\View;
 
 class CarritoController extends Controller
@@ -59,7 +66,7 @@ class CarritoController extends Controller
      * cada "Agregar" (que recarga la página). Ahora se busca en el momento,
      * nunca se devuelven más de 20 resultados.
      */
-    public function buscarProducto(Request $request): JsonResponse
+    public function buscarProducto(Request $request, BuscadorProductoCarritoService $buscador): JsonResponse
     {
         $texto = trim((string) $request->input('q', ''));
 
@@ -67,32 +74,7 @@ class CarritoController extends Controller
             return response()->json([]);
         }
 
-        $palabras = array_filter(preg_split('/\s+/', $texto) ?: []);
-
-        $productos = Producto::where('empresa_id', $request->user()->empresa_id)
-            ->where('activo', true)
-            ->where(function ($query) use ($palabras) {
-                // Cada palabra escrita tiene que aparecer en el nombre o el
-                // código, en cualquier orden — no la frase completa tal
-                // cual se escribió. Con un catálogo de miles de productos
-                // con nombres parecidos (ej. cientos de variantes de
-                // "sintético" por marca/color/tamaño), esto deja que
-                // escribir una palabra más ("sintetico blanco") angoste la
-                // lista de verdad, en vez de depender de que el límite de
-                // resultados alcance a incluir justo la variante buscada.
-                foreach ($palabras as $palabra) {
-                    $query->where(function ($sub) use ($palabra) {
-                        $sub->where('nombre', 'like', "%{$palabra}%")
-                            ->orWhere('codigo', 'like', "%{$palabra}%");
-                    });
-                }
-            })
-            // Si el texto es justo un código exacto (lector de código de
-            // barras), que aparezca primero sin importar el orden alfabético.
-            ->orderByRaw('codigo = ? desc', [$texto])
-            ->orderBy('nombre')
-            ->limit(20)
-            ->get(['id', 'nombre', 'codigo', 'precio', 'unidad']);
+        $productos = $buscador->buscar($texto, $request->user()->empresa_id);
 
         return response()->json($productos->map(fn (Producto $producto) => [
             'id' => $producto->id,
@@ -138,7 +120,8 @@ class CarritoController extends Controller
             return response()->json(['encontrado' => false]);
         }
 
-        $precio = $resultado['tipo'] === Empresa::BALANZA_VALOR_PESO
+        $esValorPeso = $resultado['tipo'] === Empresa::BALANZA_VALOR_PESO;
+        $precio = $esValorPeso
             ? round($resultado['valor'] * (float) $producto->precio, 2)
             : round($resultado['valor'], 2);
 
@@ -147,10 +130,14 @@ class CarritoController extends Controller
             'producto_id' => $producto->id,
             'nombre' => $producto->nombre,
             'precio' => $precio,
+            // Solo cuando el código trae el peso (no cuando ya trae el precio
+            // calculado, ahí no hay peso real que recuperar) — puramente
+            // informativo para el ticket/reportes, ver PedidoItem::peso_kg.
+            'peso_kg' => $esValorPeso ? $resultado['valor'] : null,
         ]);
     }
 
-    public function show(Request $request, Pedido $pedido): View|RedirectResponse
+    public function show(Request $request, Pedido $pedido, InterpretacionVentaPorVozService $vozServicio): View|RedirectResponse
     {
         $this->autorizar($request, $pedido);
 
@@ -171,6 +158,7 @@ class CarritoController extends Controller
             'empresa' => $request->user()->empresa,
             'clientes' => Cliente::where('empresa_id', $request->user()->empresa_id)->where('activo', true)->orderBy('nombre')->get(),
             'intentoQrPendiente' => IntentoPagoMercadopago::pendienteParaPedido($pedido->id),
+            'vozVentaDisponible' => $vozServicio->configurada(),
         ]);
     }
 
@@ -201,6 +189,9 @@ class CarritoController extends Controller
 
         $producto = Producto::findOrFail($request->validated('producto_id'));
         $cantidad = $producto->esPorPeso() ? 1 : (int) $request->validated('cantidad');
+        $pesoKg = $producto->esPorPeso() ? $request->validated('peso_kg') : null;
+        $precioSolicitado = $request->validated('precio_unitario');
+        $puedeCambiar = $request->user()->puedeCambiarPrecioVenta();
 
         // Un producto por peso nunca se fusiona con una línea ya cargada
         // (cada pesada es un precio propio, calculado aparte por la
@@ -211,12 +202,13 @@ class CarritoController extends Controller
         if ($itemExistente) {
             $nuevaCantidad = $itemExistente->cantidad + $cantidad;
             $resolucion = $this->resolverPrecio(
-                $request,
                 $producto,
                 $nuevaCantidad,
                 (bool) $itemExistente->precio_manual,
                 (float) $itemExistente->precio_unitario,
                 conservarManualSiNoSeEnviaPrecio: true,
+                precioSolicitado: $precioSolicitado,
+                puedeCambiar: $puedeCambiar,
             );
 
             $itemExistente->update([
@@ -226,13 +218,22 @@ class CarritoController extends Controller
                 'subtotal' => round($nuevaCantidad * $resolucion['precio'], 2),
             ]);
         } else {
-            $resolucion = $this->resolverPrecio($request, $producto, $cantidad, false, (float) $producto->precio, conservarManualSiNoSeEnviaPrecio: false);
+            $resolucion = $this->resolverPrecio(
+                $producto,
+                $cantidad,
+                false,
+                (float) $producto->precio,
+                conservarManualSiNoSeEnviaPrecio: false,
+                precioSolicitado: $precioSolicitado,
+                puedeCambiar: $puedeCambiar,
+            );
 
             PedidoItem::create([
                 'pedido_id' => $pedido->id,
                 'producto_id' => $producto->id,
                 'nombre_producto' => $producto->nombre,
                 'cantidad' => $cantidad,
+                'peso_kg' => $pesoKg,
                 'precio_original' => $producto->precio,
                 'precio_unitario' => $resolucion['precio'],
                 'precio_manual' => $resolucion['manual'],
@@ -258,16 +259,18 @@ class CarritoController extends Controller
         $producto = $item->producto ?? new Producto(['precio' => $item->precio_original]);
         $cantidad = $producto->esPorPeso() ? 1 : (int) $request->validated('cantidad');
         $resolucion = $this->resolverPrecio(
-            $request,
             $producto,
             $cantidad,
             (bool) $item->precio_manual,
             (float) $item->precio_unitario,
             conservarManualSiNoSeEnviaPrecio: false,
+            precioSolicitado: $request->validated('precio_unitario'),
+            puedeCambiar: $request->user()->puedeCambiarPrecioVenta(),
         );
 
         $item->update([
             'cantidad' => $cantidad,
+            'peso_kg' => $producto->esPorPeso() ? ($request->validated('peso_kg') ?? $item->peso_kg) : null,
             'precio_unitario' => $resolucion['precio'],
             'precio_manual' => $resolucion['manual'],
             'subtotal' => round($cantidad * $resolucion['precio'], 2),
@@ -292,6 +295,114 @@ class CarritoController extends Controller
         $pedido->recalcularTotal();
 
         return redirect()->route('carritos.show', $pedido)->with('status', 'Producto quitado.');
+    }
+
+    /**
+     * Agrega varios ítems de una sola vez — usado por la revisión de la
+     * carga por voz (ver interpretarVoz()), nunca por el alta manual de un
+     * solo producto (agregarItem() sigue ese camino). Repite, por cada
+     * ítem, la misma lógica de fusionar/crear y resolverPrecio() que ya usa
+     * agregarItem() — se duplica a propósito, mismo criterio ya usado en
+     * ProductoCargaRapidaController respecto de este controller.
+     */
+    public function agregarItemsEnLote(AgregarItemsEnLoteCarritoRequest $request, Pedido $pedido): RedirectResponse|JsonResponse
+    {
+        $this->autorizar($request, $pedido);
+
+        if ($redirect = $this->redirigirSiNoEsCarritoVigente($request, $pedido)) {
+            return $redirect;
+        }
+
+        $puedeCambiar = $request->user()->puedeCambiarPrecioVenta();
+
+        DB::transaction(function () use ($request, $pedido, $puedeCambiar) {
+            foreach ($request->validated('items') as $itemSolicitado) {
+                $producto = Producto::findOrFail($itemSolicitado['producto_id']);
+                $cantidad = $producto->esPorPeso() ? 1 : (int) $itemSolicitado['cantidad'];
+                $pesoKg = $producto->esPorPeso() ? ($itemSolicitado['peso_kg'] ?? null) : null;
+                $precioSolicitado = $itemSolicitado['precio_unitario'] ?? null;
+
+                // Mismo motivo que en agregarItem(): un producto por peso
+                // nunca se fusiona con una línea ya cargada, cada pesada es
+                // una línea propia.
+                $itemExistente = $producto->esPorPeso() ? null : $pedido->items()->where('producto_id', $producto->id)->first();
+
+                if ($itemExistente) {
+                    $nuevaCantidad = $itemExistente->cantidad + $cantidad;
+                    $resolucion = $this->resolverPrecio(
+                        $producto,
+                        $nuevaCantidad,
+                        (bool) $itemExistente->precio_manual,
+                        (float) $itemExistente->precio_unitario,
+                        conservarManualSiNoSeEnviaPrecio: true,
+                        precioSolicitado: $precioSolicitado,
+                        puedeCambiar: $puedeCambiar,
+                    );
+
+                    $itemExistente->update([
+                        'cantidad' => $nuevaCantidad,
+                        'precio_unitario' => $resolucion['precio'],
+                        'precio_manual' => $resolucion['manual'],
+                        'subtotal' => round($nuevaCantidad * $resolucion['precio'], 2),
+                    ]);
+                } else {
+                    $resolucion = $this->resolverPrecio(
+                        $producto,
+                        $cantidad,
+                        false,
+                        (float) $producto->precio,
+                        conservarManualSiNoSeEnviaPrecio: false,
+                        precioSolicitado: $precioSolicitado,
+                        puedeCambiar: $puedeCambiar,
+                    );
+
+                    PedidoItem::create([
+                        'pedido_id' => $pedido->id,
+                        'producto_id' => $producto->id,
+                        'nombre_producto' => $producto->nombre,
+                        'cantidad' => $cantidad,
+                        'peso_kg' => $pesoKg,
+                        'precio_original' => $producto->precio,
+                        'precio_unitario' => $resolucion['precio'],
+                        'precio_manual' => $resolucion['manual'],
+                        'subtotal' => round($cantidad * $resolucion['precio'], 2),
+                    ]);
+                }
+            }
+        });
+
+        $pedido->recalcularTotal();
+
+        return redirect()->route('carritos.show', $pedido)->with('status', 'Productos agregados.');
+    }
+
+    /**
+     * Interpreta una transcripción de voz y devuelve un preview — nunca
+     * escribe nada en el carrito. Claude solo hace la parte lingüística (ver
+     * InterpretacionVentaPorVozService); el matcheo contra el catálogo real
+     * de esta empresa lo hace ResolucionVentaPorVozService en PHP.
+     */
+    public function interpretarVoz(
+        InterpretarVozCarritoRequest $request,
+        Pedido $pedido,
+        InterpretacionVentaPorVozService $servicio,
+        ResolucionVentaPorVozService $resolver,
+    ): JsonResponse|RedirectResponse {
+        $this->autorizar($request, $pedido);
+
+        if ($redirect = $this->redirigirSiNoEsCarritoVigente($request, $pedido)) {
+            return $redirect;
+        }
+
+        abort_if(! $servicio->configurada(), 404);
+
+        try {
+            $interpretado = $servicio->interpretar($request->validated('transcripcion'));
+        } catch (InterpretacionVozException $e) {
+            return response()->json(['message' => $e->getMessage()], 422);
+        }
+
+        return response()->json($resolver->resolver($interpretado, $pedido->empresa_id));
     }
 
     public function cerrar(
@@ -436,12 +547,13 @@ class CarritoController extends Controller
      * @return array{precio: float, manual: bool}
      */
     private function resolverPrecio(
-        AgregarItemCarritoRequest $request,
         Producto $producto,
         int $cantidad,
         bool $eraManual,
         float $precioManualPrevio,
         bool $conservarManualSiNoSeEnviaPrecio,
+        ?float $precioSolicitado,
+        bool $puedeCambiar,
     ): array {
         // Un producto por peso no tiene "precio de catálogo" que aplicar —
         // el precio es siempre el que se cargó a mano (ya calculado por la
@@ -449,11 +561,8 @@ class CarritoController extends Controller
         // (no es una excepción al precio normal, es la única forma de
         // vender este tipo de producto).
         if ($producto->esPorPeso()) {
-            return ['precio' => (float) $request->validated('precio_unitario'), 'manual' => true];
+            return ['precio' => (float) $precioSolicitado, 'manual' => true];
         }
-
-        $precioSolicitado = $request->validated('precio_unitario');
-        $puedeCambiar = $request->user()->puedeCambiarPrecioVenta();
 
         if ($puedeCambiar && filled($precioSolicitado)) {
             return ['precio' => (float) $precioSolicitado, 'manual' => true];

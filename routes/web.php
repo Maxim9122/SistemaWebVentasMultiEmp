@@ -304,8 +304,12 @@ Route::middleware('auth')->group(function () {
                 ->middleware('throttle:120,1')
                 ->name('buscarCodigoBalanza');
             Route::get('/{pedido}', [CarritoController::class, 'show'])->name('show');
+            Route::post('/{pedido}/interpretar-voz', [CarritoController::class, 'interpretarVoz'])
+                ->middleware('throttle:20,1')
+                ->name('interpretarVoz');
             Route::put('/{pedido}/nombre', [CarritoController::class, 'renombrar'])->name('renombrar');
             Route::post('/{pedido}/items', [CarritoController::class, 'agregarItem'])->name('items.store');
+            Route::post('/{pedido}/items/lote', [CarritoController::class, 'agregarItemsEnLote'])->name('items.storeLote');
             Route::put('/{pedido}/items/{item}', [CarritoController::class, 'actualizarItem'])->name('items.update');
             Route::delete('/{pedido}/items/{item}', [CarritoController::class, 'quitarItem'])->name('items.destroy');
             Route::post('/{pedido}/cerrar', [CarritoController::class, 'cerrar'])->name('cerrar');

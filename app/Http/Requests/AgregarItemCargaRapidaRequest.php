@@ -53,6 +53,9 @@ class AgregarItemCargaRapidaRequest extends FormRequest
             ],
             'productos.*.cantidad' => ['required', 'integer', 'min:1'],
             'productos.*.precio_unitario' => ['nullable', 'numeric', 'min:0'],
+            // Puramente informativo (ticket/reportes), igual que en
+            // Carritos/Presupuestos — nunca obligatorio.
+            'productos.*.peso_kg' => ['nullable', 'numeric', 'min:0.001'],
         ];
     }
 

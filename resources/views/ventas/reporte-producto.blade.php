@@ -57,7 +57,14 @@
             </div>
             <div class="text-right">
                 <p class="text-sm text-slate-500">Total vendido</p>
-                <p class="font-medium">{{ (int) $totales->cantidad_total }} unidades — ${{ number_format($totales->importe_total, 2, ',', '.') }}</p>
+                <p class="font-medium">
+                    @if ($producto->esPorPeso())
+                        {{ number_format((float) $totales->cantidad_total, 3, ',', '.') }} kg
+                    @else
+                        {{ (int) $totales->cantidad_total }} unidades
+                    @endif
+                    — ${{ number_format($totales->importe_total, 2, ',', '.') }}
+                </p>
             </div>
         </div>
 
@@ -94,7 +101,7 @@
                         <tr>
                             <td class="px-4 py-2 text-slate-500">{{ $item->pedido->cobrado_at?->format('d/m/Y H:i') }}</td>
                             <td class="px-4 py-2 font-medium">{{ $item->pedido->numero_venta }}</td>
-                            <td class="px-4 py-2 text-right">{{ $item->cantidad }}</td>
+                            <td class="px-4 py-2 text-right">{{ $item->cantidadParaMostrar() }}</td>
                             <td class="px-4 py-2 text-right">${{ number_format($item->precio_unitario, 2, ',', '.') }}</td>
                             <td class="px-4 py-2 text-right">${{ number_format($item->subtotal, 2, ',', '.') }}</td>
                             <td class="px-4 py-2 text-right">
@@ -147,7 +154,7 @@
                             @foreach ($item->pedido->items as $lineaItem)
                                 <tr @class(['font-semibold' => $lineaItem->producto_id === $producto->id])>
                                     <td class="py-1">{{ $lineaItem->nombre_producto }}</td>
-                                    <td class="py-1 text-right">{{ $lineaItem->cantidad }}</td>
+                                    <td class="py-1 text-right">{{ $lineaItem->cantidadParaMostrar() }}</td>
                                     <td class="py-1 text-right">${{ number_format($lineaItem->precio_unitario, 2, ',', '.') }}</td>
                                     <td class="py-1 text-right">${{ number_format($lineaItem->subtotal, 2, ',', '.') }}</td>
                                 </tr>

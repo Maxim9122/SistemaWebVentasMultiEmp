@@ -46,7 +46,7 @@
         <h3>Detalle</h3>
         @foreach ($pedido->items as $item)
             <p class="detalle-linea">
-                ({{ $item->cantidad }}) {{ $item->nombre_producto }} x ${{ number_format((float) $item->precio_unitario, 2, ',', '.') }}
+                ({{ $item->cantidadParaMostrar() }}) {{ $item->nombre_producto }} x ${{ number_format((float) $item->precio_unitario, 2, ',', '.') }}
                 — ${{ number_format((float) $item->subtotal, 2, ',', '.') }}
             </p>
         @endforeach

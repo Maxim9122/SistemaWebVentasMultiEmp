@@ -80,6 +80,7 @@ class ProductoCargaRapidaController extends Controller
 
             $cantidad = $producto->esPorPeso() ? 1 : (int) $itemSolicitado['cantidad'];
             $precioSolicitado = $itemSolicitado['precio_unitario'] ?? null;
+            $pesoKg = $producto->esPorPeso() ? ($itemSolicitado['peso_kg'] ?? null) : null;
 
             // Mismo motivo que en CarritoController::agregarItem(): un
             // producto por peso nunca se fusiona con una línea ya cargada.
@@ -111,6 +112,7 @@ class ProductoCargaRapidaController extends Controller
                     'producto_id' => $producto->id,
                     'nombre_producto' => $producto->nombre,
                     'cantidad' => $cantidad,
+                    'peso_kg' => $pesoKg,
                     'precio_original' => $producto->precio,
                     'precio_unitario' => $resolucion['precio'],
                     'precio_manual' => $resolucion['manual'],
