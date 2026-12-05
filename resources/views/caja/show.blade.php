@@ -43,7 +43,7 @@
         <form id="form_cobrar_caja" method="POST" action="{{ route('caja.cobrar', $pedido) }}">
             @csrf
 
-            @include('partials.formulario-cobro', ['pedido' => $pedido, 'empresa' => $empresa, 'clientes' => $clientes])
+            @include('partials.formulario-cobro', ['pedido' => $pedido, 'empresa' => $empresa, 'clientes' => $clientes, 'puedeCambiarAlicuota' => auth()->user()->puedeCambiarAlicuotaIva()])
 
             <button type="submit" class="rounded bg-slate-900 text-white px-4 py-2 text-sm font-medium hover:bg-slate-800">
                 Confirmar cobro

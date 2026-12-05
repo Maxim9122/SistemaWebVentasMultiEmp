@@ -151,6 +151,17 @@ class User extends Authenticatable
         return $this->role === 'admin' || $this->puede_cambiar_precio_venta;
     }
 
+    /**
+     * A diferencia de `puedeCambiarPrecioVenta()`, no hay flag individual
+     * por empleado — el admin siempre puede (mismo criterio que el resto de
+     * los permisos de este proyecto), el resto solo si la empresa lo
+     * habilita de forma general desde Configuración.
+     */
+    public function puedeCambiarAlicuotaIva(): bool
+    {
+        return $this->role === 'admin' || $this->empresa?->permite_cajero_elegir_alicuota === true;
+    }
+
     public function puedeIniciarSesion(): bool
     {
         return $this->esSuperadmin() || ($this->activo && $this->empresaActiva());

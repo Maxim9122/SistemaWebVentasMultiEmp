@@ -99,7 +99,8 @@ class EmisionNotaCreditoService
 
         $importe = (float) $notaCredito->importe_acreditado;
         $esMonotributo = $factura->tipo_factura === 'C';
-        $calculo = $esMonotributo ? $this->iva->sinDiscriminar($importe) : $this->iva->calcular($importe);
+        $alicuota = (float) ($factura->alicuota_iva ?? AlicuotaIva::DEFECTO);
+        $calculo = $esMonotributo ? $this->iva->sinDiscriminar($importe) : $this->iva->calcular($importe, $alicuota);
 
         $body = [
             'punto_venta' => $credencial->punto_venta,
@@ -112,7 +113,7 @@ class EmisionNotaCreditoService
             'importe_neto' => $calculo['importe_neto'],
             'importe_iva' => $calculo['importe_iva'],
             'importe_total' => $calculo['importe_total'],
-            'iva_detalle' => $esMonotributo ? [] : $this->iva->detalleParaComprobante($importe),
+            'iva_detalle' => $esMonotributo ? [] : $this->iva->detalleParaComprobante($importe, $alicuota),
             'comprobante_asociado_id' => (int) $factura->comprobante_externo_id,
         ];
 

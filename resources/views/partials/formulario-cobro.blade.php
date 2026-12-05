@@ -1,5 +1,6 @@
 @php
     $soloMedioPago = $soloMedioPago ?? false;
+    $puedeCambiarAlicuota = $puedeCambiarAlicuota ?? false;
     $fiadoHabilitado = $empresa->permite_fiado && ! $soloMedioPago;
     $mpHabilitado = $empresa->pagoQrHabilitado() && ! $soloMedioPago;
     $clientesParaBuscador = $clientes->map(fn ($c) => ['id' => $c->id, 'nombre' => $c->nombre, 'cuit' => $c->cuit, 'condicion_iva' => $c->condicion_iva])->values();
@@ -182,6 +183,18 @@ este está abierto. --}}
                                 <input type="radio" name="tipo_factura" value="B" @checked($comprobantePredeterminado !== 'A')> Factura B
                             </label>
                         </div>
+                        @if ($puedeCambiarAlicuota)
+                            <div class="mt-2">
+                                <label for="{{ $idUnico }}_alicuota_iva" class="block text-xs text-slate-500 mb-1">Alícuota de IVA</label>
+                                <select id="{{ $idUnico }}_alicuota_iva" name="alicuota_iva" class="rounded border border-slate-300 text-sm focus:border-slate-500 focus:ring-slate-500">
+                                    @foreach (\App\Services\Facturacion\AlicuotaIva::OPCIONES as $valor => $etiqueta)
+                                        <option value="{{ $valor }}" @selected(\App\Services\Facturacion\AlicuotaIva::valor((float) $empresa->alicuota_iva_defecto) === $valor)>{{ $etiqueta }}</option>
+                                    @endforeach
+                                </select>
+                            </div>
+                        @else
+                            <input type="hidden" name="alicuota_iva" value="{{ \App\Services\Facturacion\AlicuotaIva::valor((float) $empresa->alicuota_iva_defecto) }}">
+                        @endif
                     @else
                         <p class="text-sm text-slate-600">Factura C</p>
                         <input type="hidden" name="tipo_factura" value="C">

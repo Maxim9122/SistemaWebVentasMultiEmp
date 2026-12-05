@@ -36,6 +36,10 @@ class ProcesadorDeCobro
      *                             se usa SOLO si el cliente (nuevo o ya existente) todavía no tiene esta
      *                             condición guardada. Si se usa, también queda grabada en el cliente para
      *                             que la próxima venta no la vuelva a pedir.
+     * @param  ?string  $alicuotaIva  Clave de App\Services\Facturacion\AlicuotaIva ("21"/"10.5") elegida
+     *                             al cobrar. Se ignora (se usa el default de la empresa) si quien cobra no
+     *                             tiene permiso — ver User::puedeCambiarAlicuotaIva() — nunca se confía en
+     *                             que el formulario ya lo haya ocultado del lado del cliente.
      * @return Factura|null  La factura recién creada (si tipoComprobante='factura'), para que el caller
      *                       dispare la emisión del comprobante DESPUÉS de esta transacción (sin locks activos).
      */
@@ -49,8 +53,9 @@ class ProcesadorDeCobro
         ?string $tipoFactura = null,
         float $montoFiado = 0.0,
         ?string $clienteCondicionIva = null,
+        ?string $alicuotaIva = null,
     ): ?Factura {
-        return DB::transaction(function () use ($pedido, $cajero, $montos, $tipoComprobante, $clienteId, $clienteNuevo, $tipoFactura, $montoFiado, $clienteCondicionIva) {
+        return DB::transaction(function () use ($pedido, $cajero, $montos, $tipoComprobante, $clienteId, $clienteNuevo, $tipoFactura, $montoFiado, $clienteCondicionIva, $alicuotaIva) {
             $pedidoActual = Pedido::where('id', $pedido->id)->lockForUpdate()->first();
 
             if (in_array($pedidoActual->estado, [Pedido::ESTADO_COBRADO, Pedido::ESTADO_CANCELADO], true)) {
@@ -157,6 +162,16 @@ class ProcesadorDeCobro
             $factura = null;
 
             if ($tipoComprobante === 'factura') {
+                // Monotributo (Factura C) nunca discrimina IVA — alicuota_iva
+                // queda null. Para A/B, el valor que mandó el formulario solo
+                // se respeta si quien cobra tiene permiso; si no (o no mandó
+                // nada), se usa siempre el default de la empresa.
+                $alicuotaIvaFinal = $tipoFactura !== 'C'
+                    ? (($cajero->puedeCambiarAlicuotaIva() && $alicuotaIva !== null)
+                        ? (float) $alicuotaIva
+                        : (float) $empresa->alicuota_iva_defecto)
+                    : null;
+
                 $factura = Factura::create([
                     'empresa_id' => $pedidoActual->empresa_id,
                     'pedido_id' => $pedidoActual->id,
@@ -165,6 +180,7 @@ class ProcesadorDeCobro
                     'cliente_cuit' => $cliente->cuit ?? null,
                     'cliente_condicion_iva' => $cliente->condicion_iva ?? $clienteCondicionIva,
                     'tipo_factura' => $tipoFactura,
+                    'alicuota_iva' => $alicuotaIvaFinal,
                 ]);
             }
 
@@ -705,6 +721,7 @@ class ProcesadorDeCobro
                 'cliente_nombre' => $facturaOriginal->cliente_nombre,
                 'cliente_cuit' => $facturaOriginal->cliente_cuit,
                 'tipo_factura' => $facturaOriginal->tipo_factura,
+                'alicuota_iva' => $facturaOriginal->alicuota_iva,
             ]);
 
             $datosActualizacion['factura_id'] = $facturaNueva->id;

@@ -73,6 +73,7 @@ class ComprobantePdfService
             // propósito la parte fiada — ver ProcesadorDeCobro) — si no, una
             // venta fiada (total o parcialmente) imprimía $0 o de menos.
             importe: (float) $pedido->total,
+            alicuota: (float) ($factura->alicuota_iva ?? AlicuotaIva::DEFECTO),
             modoWeb: $modoWeb,
             // El botón "Volver" de estos comprobantes siempre manda a
             // Carritos (igual que tocar "Carritos" en el menú), sin
@@ -112,6 +113,7 @@ class ComprobantePdfService
             clienteNombre: $factura->cliente_nombre,
             clienteCuit: $factura->cliente_cuit,
             importe: (float) $notaCredito->importe_acreditado,
+            alicuota: (float) ($factura->alicuota_iva ?? AlicuotaIva::DEFECTO),
             referenciaAsociada: "Anula Factura {$factura->tipo_factura} Nro {$factura->numero_comprobante}",
             modoWeb: $modoWeb,
             volverUrl: $modoWeb ? route('carritos.index') : null,
@@ -204,13 +206,14 @@ class ComprobantePdfService
         string $clienteNombre,
         ?string $clienteCuit,
         float $importe,
+        float $alicuota = AlicuotaIva::DEFECTO,
         ?string $referenciaAsociada = null,
         bool $modoWeb = false,
         ?string $volverUrl = null,
     ): string {
         $credencial = $empresa->credencialFacturacion;
         $puntoVenta = $credencial?->punto_venta;
-        $calculo = $letra === 'C' ? $this->iva->sinDiscriminar($importe) : $this->iva->calcular($importe);
+        $calculo = $letra === 'C' ? $this->iva->sinDiscriminar($importe) : $this->iva->calcular($importe, $alicuota);
 
         $qr = ($cae && $numeroComprobante && $puntoVenta && $fechaEmision)
             ? $this->qrAfip($empresa, (int) $codigoAfip, $puntoVenta, $numeroComprobante, $cae, $fechaEmision, $importe, $clienteCuit)
@@ -229,6 +232,7 @@ class ComprobantePdfService
             'clienteNombre' => $clienteNombre,
             'clienteCuit' => $clienteCuit,
             'calculo' => $calculo,
+            'alicuotaLabel' => AlicuotaIva::etiqueta($alicuota),
             'referenciaAsociada' => $referenciaAsociada,
             'qr' => $qr,
             'modoWeb' => $modoWeb,
