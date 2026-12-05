@@ -76,7 +76,8 @@ class EmisionComprobanteService
         // parte fiada) — si no, una venta fiada se facturaba por de menos.
         $importe = (float) $pedido->total;
         $esMonotributo = $factura->tipo_factura === 'C';
-        $calculo = $esMonotributo ? $this->iva->sinDiscriminar($importe) : $this->iva->calcular($importe);
+        $alicuota = (float) ($factura->alicuota_iva ?? AlicuotaIva::DEFECTO);
+        $calculo = $esMonotributo ? $this->iva->sinDiscriminar($importe) : $this->iva->calcular($importe, $alicuota);
 
         $body = [
             'punto_venta' => $credencial->punto_venta,
@@ -89,7 +90,7 @@ class EmisionComprobanteService
             'importe_neto' => $calculo['importe_neto'],
             'importe_iva' => $calculo['importe_iva'],
             'importe_total' => $calculo['importe_total'],
-            'iva_detalle' => $esMonotributo ? [] : $this->iva->detalleParaComprobante($importe),
+            'iva_detalle' => $esMonotributo ? [] : $this->iva->detalleParaComprobante($importe, $alicuota),
         ];
 
         // Campo opcional — si no se conoce la condición del cliente frente

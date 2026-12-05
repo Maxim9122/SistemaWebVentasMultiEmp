@@ -4,19 +4,18 @@ namespace App\Services\Facturacion;
 
 class CalculadoraIva
 {
-    private const ID_ALICUOTA_GENERAL = 5;
-
     /**
-     * Desarma un total que ya incluye IVA en neto + IVA. Asume alícuota
-     * general 21% para todo — si en algún momento se venden productos
-     * exentos o con otra alícuota, esto no alcanza y hay que discriminar
-     * por ítem.
+     * Desarma un total que ya incluye IVA en neto + IVA, a la alícuota
+     * indicada (21% o 10,5% — ver App\Services\Facturacion\AlicuotaIva).
+     * Asume una sola alícuota para todo el comprobante — si en algún
+     * momento se venden productos a alícuotas distintas dentro de la misma
+     * venta, esto no alcanza y hay que discriminar por ítem.
      *
      * @return array{importe_neto: float, importe_iva: float, importe_total: float}
      */
-    public function calcular(float $importeTotal): array
+    public function calcular(float $importeTotal, float $alicuota = AlicuotaIva::DEFECTO): array
     {
-        $importeNeto = round($importeTotal / 1.21, 2);
+        $importeNeto = round($importeTotal / (1 + $alicuota / 100), 2);
         $importeIva = round($importeTotal - $importeNeto, 2);
 
         return [
@@ -29,12 +28,12 @@ class CalculadoraIva
     /**
      * @return list<array{Id: int, BaseImp: float, Importe: float}>
      */
-    public function detalleParaComprobante(float $importeTotal): array
+    public function detalleParaComprobante(float $importeTotal, float $alicuota = AlicuotaIva::DEFECTO): array
     {
-        $calculo = $this->calcular($importeTotal);
+        $calculo = $this->calcular($importeTotal, $alicuota);
 
         return [[
-            'Id' => self::ID_ALICUOTA_GENERAL,
+            'Id' => AlicuotaIva::codigoAfip($alicuota),
             'BaseImp' => $calculo['importe_neto'],
             'Importe' => $calculo['importe_iva'],
         ]];

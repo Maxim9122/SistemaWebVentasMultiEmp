@@ -4,6 +4,7 @@ namespace App\Http\Controllers;
 
 use App\Models\Empresa;
 use App\Models\Producto;
+use App\Services\Facturacion\AlicuotaIva;
 use App\Services\Facturacion\Exceptions\CertificadoYaValidadoException;
 use App\Services\Facturacion\Exceptions\CuitYaRegistradoException;
 use App\Services\Facturacion\OnboardingFacturacionService;
@@ -65,6 +66,10 @@ class ConfiguracionEmpresaController extends Controller
             'ajuste_transferencia_porcentaje' => ['required', 'numeric', 'between:-100,100'],
             'ajuste_mercadopago_porcentaje' => ['required', 'numeric', 'between:-100,100'],
             'descuento_precio_empleado_porcentaje' => ['nullable', 'numeric', 'between:0,100'],
+            // Nullable: el selector solo se muestra para empresas Responsable
+            // Inscripto (Monotributo/Factura C no discrimina IVA) — si no
+            // viene (empresa Monotributista), se conserva el valor actual.
+            'alicuota_iva_defecto' => ['nullable', Rule::in(array_keys(AlicuotaIva::OPCIONES))],
         ]);
 
         $balanzaActiva = $request->boolean('balanza_activa');
@@ -93,6 +98,8 @@ class ConfiguracionEmpresaController extends Controller
             'factura_habilitada' => $request->boolean('factura_habilitada'),
             'permite_fiado' => $request->boolean('permite_fiado'),
             'permite_pago_qr' => $request->boolean('permite_pago_qr'),
+            'alicuota_iva_defecto' => $datos['alicuota_iva_defecto'] ?? $empresa->alicuota_iva_defecto,
+            'permite_cajero_elegir_alicuota' => $request->boolean('permite_cajero_elegir_alicuota'),
             'balanza_activa' => $balanzaActiva,
             'balanza_decimales_valor' => $datos['balanza_decimales_valor'] ?? 2,
         ]);

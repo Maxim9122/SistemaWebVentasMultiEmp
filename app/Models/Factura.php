@@ -29,6 +29,7 @@ class Factura extends Model
         'cliente_cuit',
         'cliente_condicion_iva',
         'tipo_factura',
+        'alicuota_iva',
         'numero_comprobante',
         'comprobante_externo_id',
         'cae',
@@ -41,6 +42,7 @@ class Factura extends Model
     {
         return [
             'cae_vencimiento' => 'date',
+            'alicuota_iva' => 'decimal:2',
         ];
     }
 

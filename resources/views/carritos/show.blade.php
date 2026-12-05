@@ -229,7 +229,7 @@
 
             @if (in_array(auth()->user()->role, ['admin', 'cajero_vendedor']))
                 <div id="cobro_wrap" class="max-w-xl mb-4">
-                    @include('partials.formulario-cobro', ['pedido' => $pedido, 'empresa' => $empresa, 'clientes' => $clientes])
+                    @include('partials.formulario-cobro', ['pedido' => $pedido, 'empresa' => $empresa, 'clientes' => $clientes, 'puedeCambiarAlicuota' => auth()->user()->puedeCambiarAlicuotaIva()])
                 </div>
             @endif
 

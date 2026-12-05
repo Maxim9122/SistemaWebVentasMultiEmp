@@ -3,6 +3,7 @@
 namespace App\Http\Requests\Concerns;
 
 use App\Models\Pedido;
+use App\Services\Facturacion\AlicuotaIva;
 use App\Services\Facturacion\CondicionIva;
 use Illuminate\Contracts\Validation\ValidationRule;
 use Illuminate\Validation\Rule;
@@ -40,6 +41,10 @@ trait ValidaCobro
             // nuevo que se está cargando) todavía no tiene este dato
             // guardado — ver formulario-cobro.blade.php.
             'cliente_condicion_iva' => ['nullable', Rule::in(array_keys(CondicionIva::OPCIONES))],
+            // Si quien cobra no tiene permiso para elegirla (ver
+            // User::puedeCambiarAlicuotaIva()), ProcesadorDeCobro::cobrar()
+            // ignora este valor igual, sin importar qué llegue acá.
+            'alicuota_iva' => ['nullable', Rule::in(array_keys(AlicuotaIva::OPCIONES))],
         ];
     }
 

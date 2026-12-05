@@ -204,6 +204,30 @@
                 </label>
             </div>
 
+            @if ($empresa->esResponsableInscripto())
+                <div>
+                    <label for="alicuota_iva_defecto" class="block text-sm font-medium text-slate-900 mb-1">Alícuota de IVA por defecto</label>
+                    <select name="alicuota_iva_defecto" id="alicuota_iva_defecto" class="rounded border border-slate-300 text-sm focus:border-slate-500 focus:ring-slate-500">
+                        @php $alicuotaActual = \App\Services\Facturacion\AlicuotaIva::valor((float) old('alicuota_iva_defecto', $empresa->alicuota_iva_defecto)); @endphp
+                        @foreach (\App\Services\Facturacion\AlicuotaIva::OPCIONES as $valor => $etiqueta)
+                            <option value="{{ $valor }}" @selected($alicuotaActual === $valor)>{{ $etiqueta }}</option>
+                        @endforeach
+                    </select>
+                    <p class="text-sm text-slate-500 mt-1">Se usa en toda Factura A/B nueva, salvo que se elija otra al cobrar. Factura C (Monotributo) no discrimina IVA, no le aplica.</p>
+                </div>
+
+                <div>
+                    <label class="flex items-start gap-2 text-sm">
+                        <input type="checkbox" name="permite_cajero_elegir_alicuota" value="1"
+                            @checked(old('permite_cajero_elegir_alicuota', $empresa->permite_cajero_elegir_alicuota)) class="rounded border border-slate-300 mt-0.5">
+                        <span>
+                            <span class="font-medium text-slate-900">Permitir que el cajero cambie la alícuota de IVA al cobrar</span><br>
+                            <span class="text-slate-500">El admin siempre puede elegirla al cobrar, sin importar esto. Si lo activás, cajero y cajero vendedor también van a poder elegir 21% o 10,5% en esa venta puntual — si no, siempre se usa el valor por defecto de arriba.</span>
+                        </span>
+                    </label>
+                </div>
+            @endif
+
             <div>
                 <p class="font-medium text-slate-900 mb-2">Al cobrar una venta (remito o factura)</p>
                 @php $comportamiento = old('comportamiento_impresion', $empresa->comportamiento_impresion); @endphp

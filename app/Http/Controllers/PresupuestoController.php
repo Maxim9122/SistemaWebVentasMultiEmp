@@ -354,6 +354,7 @@ class PresupuestoController extends Controller
                 $request->validated('tipo_factura'),
                 (float) ($request->validated('monto_fiado') ?: 0),
                 $request->validated('cliente_condicion_iva'),
+                $request->validated('alicuota_iva'),
             );
         } catch (\RuntimeException $e) {
             return back()->withErrors(['stock' => $e->getMessage()]);

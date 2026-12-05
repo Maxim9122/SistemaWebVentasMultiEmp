@@ -98,7 +98,7 @@
     <div class="totales">
         @if ($letra === 'A')
             <p>Subtotal (Neto): ${{ number_format($calculo['importe_neto'], 2, ',', '.') }}</p>
-            <p>IVA (21%): ${{ number_format($calculo['importe_iva'], 2, ',', '.') }}</p>
+            <p>IVA ({{ $alicuotaLabel }}): ${{ number_format($calculo['importe_iva'], 2, ',', '.') }}</p>
             <p class="total">Total: ${{ number_format($calculo['importe_total'], 2, ',', '.') }}</p>
         @elseif ($letra === 'C')
             <p class="total">Total: ${{ number_format($calculo['importe_total'], 2, ',', '.') }}</p>
@@ -107,7 +107,7 @@
             <p class="total">Total: ${{ number_format($calculo['importe_total'], 2, ',', '.') }}</p>
             <p class="legal" style="text-align: right;">
                 Reg. Transparencia fiscal al consumidor (Ley 27.743)<br>
-                IVA CONTENIDO (21%): ${{ number_format($calculo['importe_iva'], 2, ',', '.') }}
+                IVA CONTENIDO ({{ $alicuotaLabel }}): ${{ number_format($calculo['importe_iva'], 2, ',', '.') }}
             </p>
         @endif
     </div>
